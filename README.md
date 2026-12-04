@@ -58,7 +58,6 @@ A full-stack Next.js App Router application that combines a public portfolio + b
 - Cloudinary account
 - Google reCAPTCHA v3 keys
 - An SMTP provider (Mailgun in production) for outbound email
-- Google Gemini API key (optional: only if you keep the unused `/api/ai/gemini` proxy)
 
 ### Install & Run
 
@@ -88,7 +87,6 @@ Copy **[`.env.example`](./.env.example)** to `.env.local` and fill it in; that f
 - **Cloudinary**: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - **WitUS Inbox**: `INBOX_INGEST_URL`, `INBOX_INGEST_SECRET`, `INBOX_SOURCE_SLUG`
 - **WitUS Outbox**: `OUTBOX_INGEST_URL`, `OUTBOX_INGEST_SECRET`, `OUTBOX_SOURCE_SLUG`, `OUTBOX_TRIGGER_ENABLED`, `PRODUCT_OWNER_USER_ID`
-- **AI**: `GEMINI_API_KEY`
 - **Error monitoring (optional)**: `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, and optionally `SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN`
 - **Ecosystem SSO (optional)**: `WITUS_OIDC_CLIENT_ID`, `WITUS_OIDC_CLIENT_SECRET`, and optionally `WITUS_OIDC_DISCOVERY_URL`. See [Sign in with WitUS](#sign-in-with-witus).
 
