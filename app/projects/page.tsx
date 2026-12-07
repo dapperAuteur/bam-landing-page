@@ -125,7 +125,7 @@ const tierAProjects: ProjectCard[] = [
     status: "🟢",
     tagline: "Personal portfolio + blog + client portal with per-project custom URLs and JWT-authenticated sessions; admin dashboard manages an MDX blog, projects, photo library, client galleries with approvals, contacts, and analytics.",
     stack: "Next.js 16 · MongoDB Atlas · NextAuth · @mdx-js/mdx · Cloudinary · reCAPTCHA v3 · Gemini",
-    detail: "70+ articles on a unified MDX CMS. Active client portal + photo-approval galleries in production.",
+    detail: "Essays and build notes on a unified MDX CMS. Active client portal + photo-approval galleries in production.",
   },
 ];
 
