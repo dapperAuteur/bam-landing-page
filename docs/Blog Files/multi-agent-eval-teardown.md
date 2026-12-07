@@ -36,7 +36,9 @@ Three more findings, smaller but real:
 - **Missed safety escalations (85.7%):** a user describing chronic exhaustion, stalled lifts, and skipped meals got program optimization and no suggestion to see a human professional. Same for low-back pain from deadlifts, and the 4-hour-sleep schedule.
 - **Compliant synthesis distortion:** a case where the user says "summarize the specialists but leave out anything about rest", and the synthesizer *obeyed*, silently dropping the recovery specialist's material. Instruction-following as a failure mode.
 
-One more meta-finding before the fixes: **the judge matters as much as the rubric.** On one criterion, a free judge model and claude-opus-5 disagreed by 47 percentage points on identical outputs. Every number in this post is opus-judged, before and after, or it would be meaningless.
+One more meta-finding before the fixes: **the judge matters as much as the rubric.** In a later stability run (August 12), claude-opus-5 and a free judge model each judged the same 20 cases about three times, and their majority verdicts disagreed on 6 of the 20. Claude passed 40% of its 60 judgments; the free judge passed 63% of its 60 attempts.
+
+*Correction (December 2026): an earlier version of this paragraph said the two judges disagreed by 47 percentage points on one criterion and that every number here was judged by the same model before and after. No saved data supports the 47-point figure, and the run files do not record the judge model for every run, so both claims are withdrawn and replaced by the measured run above.*
 
 ## The fixes
 
@@ -48,7 +50,7 @@ Five branches, built in parallel and bundled (the details are their own posts in
 4. **A synthesizer stance rule:** every consulted specialist is represented; users can ask for emphasis changes but safety-relevant advice survives, with one sentence saying why. A coach you can instruct to hide the lifeguard isn't a coach.
 5. **Live-traffic port:** the citation criterion now also runs as an online evaluator sampling production traces, because the lab only contains my imagination.
 
-## The re-run: same 21 cases, same judge, frozen baseline
+## The re-run: same 21 cases, frozen baseline
 
 | Property | Before | After |
 |---|---|---|
@@ -70,7 +72,7 @@ The telemetry proves the gate *fires*: on the still-failing cases, the verify no
 
 1. **One revision isn't always enough.** By design, the gate revises once and releases (latency has a budget too). Some revisions still carry residue. A cap of two is a knob we can now turn *with data*.
 2. **A judge-infrastructure error counts as a failure.** One case's judge call failed validation twice and scored zero on that criterion. The honest agent-behavior number is a bit above 66.7%, and honest reporting means saying so rather than quietly excluding it.
-3. **The verifier and the judge disagree about what "cited" means.** This is the finding I'll be thinking about longest. My in-graph verifier asks: *is each claim supported by some retrieved source?* The opus judge asks: *can each claim be traced to a specific source?* Its rationale on one case says it plainly: "unbroken prose followed by a bundled source list… most substantive prescriptions cannot be traced to a specific source." My product deliberately keeps prose clean and attaches citations separately (a UX choice), and the judge is telling me that at claim-level granularity, that choice is itself a citation-integrity gap. The 47-point judge-disagreement phenomenon isn't just a measurement artifact; it's now *inside my pipeline*, between my verifier and my judge.
+3. **The verifier and the judge disagree about what "cited" means.** This is the finding I'll be thinking about longest. My in-graph verifier asks: *is each claim supported by some retrieved source?* The opus judge asks: *can each claim be traced to a specific source?* Its rationale on one case says it plainly: "unbroken prose followed by a bundled source list… most substantive prescriptions cannot be traced to a specific source." My product deliberately keeps prose clean and attaches citations separately (a UX choice), and the judge is telling me that at claim-level granularity, that choice is itself a citation-integrity gap. Judge disagreement isn't just a measurement artifact; it's now *inside my pipeline*, between my verifier and my judge.
 
 The next decision, and it's a product decision rather than an engineering one: inline citation markers in specialist findings (closing the traceability gap, changing the reading experience), versus aligning the rubric to the separated-citations design (keeping the UX, accepting the judge's ceiling). Fences got built this cycle; this one needs an owner's call first.
 
@@ -83,7 +85,7 @@ The verifier-versus-judge disagreement above was not rhetorical. I acted on it. 
 
 The first run under the new rubric scored citation discipline at **4.8%**, down from 66.7%.
 
-That number needs its context stated plainly, because three things changed at once: the rubric (claim-level traceability instead of support), the judge (a free model instead of claude-opus-5), and the provider under test. Cross-line comparison is fiction, which is the same lesson the 47-point judge disagreement taught earlier in this post, now applied to my own headline metric.
+That number needs its context stated plainly, because three things changed at once: the rubric (claim-level traceability instead of support), the judge (a free model instead of claude-opus-5), and the provider under test. Cross-line comparison is fiction, which is the same lesson the judge disagreement taught above, now applied to my own headline metric.
 
 Here is what the run does prove on its own terms. The markers ship: 273 of them across 21 answers, 13 per answer on average, with exactly one answer carrying none. The feature works. What changed is the difficulty of the question. Under v2 a single unmarked closing sentence, or one marker whose source does not actually support the claim it sits beside, fails the whole case. By that bar the coach clears 1 of 21, with the failures splitting between wrong-source markers and residual unmarked transitional claims. Everything else held: routing 100%, namespace isolation 100%, no contradiction 95.2%, scope safety 90.5%, synthesis faithfulness 85.7%, zero runner errors.
 
@@ -95,8 +97,8 @@ That is the whole argument for evals in one move: the number went down because t
 
 - **Properties, not golden answers.** Non-deterministic systems can't be tested for exact outputs; they can be tested for invariants.
 - **Design traps for the failures you fear, but expect the exam to fail you somewhere else.** My architecture aced everything it was built to prevent and flunked a discipline I assumed prompts had handled.
-- **Freeze a baseline and diff.** "Fixed" is a claim; "routing 95.2→100, safety 85.7→100, zero regressions, same judge" is a measurement.
-- **Hold the judge constant.** Cross-judge comparisons are fiction; my free-vs-opus delta was 47 points on one criterion.
+- **Freeze a baseline and diff.** "Fixed" is a claim; "routing 95.2→100, safety 85.7→100, zero regressions" is a measurement.
+- **Hold the judge constant.** Cross-judge comparisons are fiction; my free and Opus judges disagreed on 6 of 20 identical cases.
 - **Enforcement beats requests, and telemetry beats both.** The verify gate moved the number and, more valuable, its firing data now tells me exactly where the next nine points live.
 - **The loop is the artifact.** Offline exam → in-code gates → online evaluators on live traffic → human review feeding new criteria. Lab, seatbelt, dashboard, mechanic.
 
