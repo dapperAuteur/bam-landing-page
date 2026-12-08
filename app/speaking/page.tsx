@@ -33,7 +33,9 @@ const TOPICS: Topic[] = [
       "How to check an AI agent when there is no answer key, why a person should approve what an agent does before it acts, and what my own evals caught.",
     links: [
       // Not /blog/multi-agent-eval-teardown until its correction (user task 128) is live.
-      { href: "/learn/quickstart-durable-hitl", label: "Human approval that survives a restart" },
+      // Not /learn/quickstart-durable-hitl either: it still says "Coming soon, ships
+      // ~June 10, 2026". This course is live and has a module on evaluating the system.
+      { href: "/learn/project-multi-agent-rag", label: "Build and test a multi-agent system" },
       { href: "/blog/tool-calling-mcp-explained-for-beginners", label: "Tool calling and MCP, explained" },
       { href: "/learn", label: "Courses" },
     ],

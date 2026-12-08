@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -116,11 +116,18 @@ function SpeakingRequestFormInner() {
   const utmCampaign = searchParams.get("utm_campaign") || "";
 
   const formRef = useRef<HTMLFormElement>(null);
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
   const [formData, setFormData] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<SpeakingFieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState("");
+
+  // The form, and the button that had focus, unmount on success. Move focus to the
+  // confirmation so keyboard and screen reader users land on it instead of the page top.
+  useEffect(() => {
+    if (status === "success") successHeadingRef.current?.focus();
+  }, [status]);
 
   const clearError = (name: string) => {
     if (errors[name as keyof SpeakingFieldErrors]) {
@@ -233,7 +240,13 @@ function SpeakingRequestFormInner() {
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
           <CheckCircle className="w-8 h-8 text-green-700" aria-hidden="true" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-3">Got it.</h2>
+        <h2
+          ref={successHeadingRef}
+          tabIndex={-1}
+          className="text-2xl font-bold text-gray-900 mb-3 focus:outline-none"
+        >
+          Got it.
+        </h2>
         <p className="text-gray-700 mb-6">{statusMessage}</p>
         <Link
           href="/projects"
