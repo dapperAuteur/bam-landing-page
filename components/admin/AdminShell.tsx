@@ -1,10 +1,13 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 // import { useAuth } from './../../contexts/AuthContext'
 import { useSession } from 'next-auth/react'
 import SignOutButton, { SignOutEverywhereButton } from '@/components/auth/SignOutButton'
+import Dropdown from '@/components/ui/Dropdown'
+import { ADMIN_GROUPS, activeAdminHref } from '@/lib/admin-nav'
 
 
 export default function AdminShell({
@@ -24,6 +27,7 @@ export default function AdminShell({
   const { data: session, status } = useSession();
   const router = useRouter()
   const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     // Skip authentication check for login page
@@ -82,66 +86,129 @@ export default function AdminShell({
   }
 
   // Render admin layout with navigation
+  const active = activeAdminHref(pathname)
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Admin Navigation */}
+      {/* Admin Navigation: four grouped menus and one account menu instead of ten links, a
+          greeting and two sign-out buttons in one row (BAM, 2026-12-08: "the items are bunched
+          up"). Below lg the groups move into a menu panel. Groups live in lib/admin-nav.ts. */}
       <nav className="bg-white shadow-lg border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <h1 className="text-xl font-semibold text-gray-900">
-                BAM Admin Panel
-              </h1>
-            </div>
-            
-            <div className="flex items-center space-x-2">
-              <nav className="flex space-x-1">
-                {[
-                  { href: '/admin/contact', label: 'Contact', match: '/admin/contact' },
-                  { href: '/admin/logs', label: 'Logs', match: '/admin/logs' },
-                  { href: '/admin/galleries', label: 'Galleries', match: '/admin/galleries' },
-                  { href: '/admin/photos', label: 'Photos', match: '/admin/photos' },
-                  { href: '/admin/approvals', label: 'Approvals', match: '/admin/approvals' },
-                  { href: '/admin/projects', label: 'Projects', match: '/admin/projects' },
-                  { href: '/admin/blog/posts', label: 'Blog', match: '/admin/blog/posts' },
-                  { href: '/admin/blog', label: 'Blog (legacy)', match: '/admin/blog' },
-                  { href: '/admin/content', label: 'Content', match: '/admin/content' },
-                  { href: '/admin/guide', label: 'Guide', match: '/admin/guide' },
-                ].map(({ href, label, match }) => (
-                  <a
-                    key={href}
-                    href={href}
-                    className={`px-3 py-2 rounded-md text-sm font-medium ${
-                      pathname?.startsWith(match)
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    {label}
-                  </a>
-                ))}
-              </nav>
+          <div className="flex justify-between items-center h-16 gap-4">
+            <Link href="/admin/blog/posts" className="text-lg sm:text-xl font-semibold text-gray-900 whitespace-nowrap">
+              BAM Admin
+            </Link>
 
-              <div className="flex items-center space-x-3 ml-4 pl-4 border-l border-gray-200">
-                <span className="text-sm text-gray-700">
-                  Welcome, Admin
-                </span>
-                <SignOutButton
-                  callbackUrl="/"
-                  className="bg-red-600 text-white px-3 py-1 rounded-md text-sm hover:bg-red-700 disabled:opacity-60"
-                />
-                {witusEndSessionUrl ? (
-                  <div className="flex max-w-xs flex-col items-start gap-1">
-                    <SignOutEverywhereButton
-                      endSessionUrl={witusEndSessionUrl}
-                      className="border border-gray-300 text-gray-700 px-3 py-1 rounded-md text-xs hover:bg-gray-100 disabled:opacity-60"
-                      helpClassName="text-xs text-gray-600"
-                    />
-                  </div>
-                ) : null}
+            <div className="hidden lg:flex items-center gap-6">
+              {ADMIN_GROUPS.map((group) => {
+                const groupActive = group.links.some((l) => l.href === active)
+                return (
+                  <Dropdown
+                    key={group.label}
+                    button={group.label}
+                    buttonClassName={`flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                      groupActive ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                    width="w-48"
+                  >
+                    {(close) =>
+                      group.links.map((l) => (
+                        <Link
+                          key={l.href}
+                          href={l.href}
+                          onClick={close}
+                          aria-current={l.href === active ? 'page' : undefined}
+                          className={`block px-4 py-2 text-sm ${
+                            l.href === active ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          {l.label}
+                        </Link>
+                      ))
+                    }
+                  </Dropdown>
+                )
+              })}
+
+              <div className="pl-6 border-l border-gray-200">
+                <Dropdown
+                  button="Account"
+                  buttonClassName="flex items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                  align="right"
+                  width="w-72"
+                >
+                  {() => (
+                    <>
+                      <p className="px-4 py-2 text-xs text-gray-500 truncate">Signed in as {session.user?.name ?? 'Admin'}</p>
+                      <Link href="/" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                        View site
+                      </Link>
+                      <div className="border-t border-gray-100 mt-1 pt-1">
+                        <SignOutButton
+                          callbackUrl="/"
+                          className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-60"
+                        />
+                        <SignOutEverywhereButton
+                          endSessionUrl={witusEndSessionUrl}
+                          className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                          helpClassName="px-4 pb-2 text-xs text-gray-600"
+                        />
+                      </div>
+                    </>
+                  )}
+                </Dropdown>
               </div>
             </div>
+
+            <button
+              type="button"
+              className="lg:hidden -mr-2 p-2 text-gray-700 hover:text-blue-600"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={menuOpen ? 'Close admin menu' : 'Open admin menu'}
+              aria-expanded={menuOpen}
+              aria-controls="admin-mobile-menu"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
           </div>
+
+          {menuOpen && (
+            <div id="admin-mobile-menu" className="lg:hidden pb-4 divide-y divide-gray-100">
+              {ADMIN_GROUPS.map((group) => (
+                <div key={group.label} className="py-2">
+                  <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{group.label}</p>
+                  {group.links.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setMenuOpen(false)}
+                      aria-current={l.href === active ? 'page' : undefined}
+                      className={`block rounded py-2 pl-3 text-sm ${
+                        l.href === active ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-700 hover:text-blue-600'
+                      }`}
+                    >
+                      {l.label}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+              <div className="py-2">
+                <p className="px-1 pb-1 text-xs text-gray-500 truncate">Signed in as {session.user?.name ?? 'Admin'}</p>
+                <Link href="/" className="block py-2 pl-3 text-sm text-gray-700 hover:text-blue-600">View site</Link>
+                <SignOutButton
+                  callbackUrl="/"
+                  className="block w-full text-left py-2 pl-3 text-sm text-red-600 hover:text-red-800 disabled:opacity-60"
+                />
+                <SignOutEverywhereButton
+                  endSessionUrl={witusEndSessionUrl}
+                  className="block w-full text-left py-2 pl-3 text-sm text-gray-700 hover:text-gray-900 disabled:opacity-60"
+                  helpClassName="pl-3 pb-2 text-xs text-gray-600"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </nav>
 

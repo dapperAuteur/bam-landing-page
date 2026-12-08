@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useSession } from 'next-auth/react'
 import SignOutButton, { SignOutEverywhereButton } from '@/components/auth/SignOutButton'
-import { Linkedin, Github, ChevronDown } from 'lucide-react'
+import { Linkedin, Github } from 'lucide-react'
+import Dropdown from '@/components/ui/Dropdown'
+import { ADMIN_GROUPS } from '@/lib/admin-nav'
 
 type NavItem = { href: string; label: string }
 
@@ -27,94 +29,6 @@ const COMPANY: NavItem[] = [
   { href: '/#about', label: 'About' },
   { href: '/#contact', label: 'Contact' },
 ]
-const ADMIN: NavItem[] = [
-  { href: '/admin/blog/posts', label: 'Blog posts' },
-  { href: '/admin/photos', label: 'Photos' },
-  { href: '/admin/galleries', label: 'Galleries' },
-  { href: '/admin/approvals', label: 'Approvals' },
-  { href: '/admin/contact', label: 'Contacts' },
-  { href: '/admin/logs', label: 'Logs' },
-]
-
-/**
- * Desktop dropdown shell. Opens on hover, on click (Safari never focuses a clicked button, so
- * focus-only menus did nothing there), and on keyboard focus; closes on Escape, on a click
- * outside, and when focus leaves. The panel hangs from a padded wrapper (pt-2) instead of a
- * margin, so the pointer never crosses a gap that would close the menu on its way down.
- */
-function Dropdown({
-  button,
-  buttonClassName,
-  align = 'left',
-  width = 'w-52',
-  children,
-}: {
-  button: ReactNode
-  buttonClassName: string
-  align?: 'left' | 'right'
-  width?: string
-  children: (close: () => void) => ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  // True while the pointer is over the menu: a click then keeps it open instead of toggling it
-  // shut (hover already opened it; touch browsers also fire mouseenter before the click).
-  const hovering = useRef(false)
-  const id = useId()
-  const close = () => setOpen(false)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div
-      ref={ref}
-      className="relative"
-      onMouseEnter={() => {
-        hovering.current = true
-        setOpen(true)
-      }}
-      onMouseLeave={() => {
-        hovering.current = false
-        setOpen(false)
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
-      }}
-    >
-      <button
-        type="button"
-        className={buttonClassName}
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((o) => (hovering.current ? true : !o))}
-      >
-        {button}
-        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
-      <div
-        id={id}
-        className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full pt-2 z-50 ${open ? 'block' : 'hidden'}`}
-      >
-        <div className={`${width} rounded-md border border-gray-200 bg-white shadow-lg py-1`}>{children(close)}</div>
-      </div>
-    </div>
-  )
-}
 
 function NavDropdown({ label, items }: { label: string; items: NavItem[] }) {
   return (
@@ -238,16 +152,24 @@ export default function Navigation({
                 button="Admin"
                 buttonClassName="flex items-center gap-1 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
                 align="right"
-                width="w-64"
+                width="w-[26rem]"
               >
                 {(closeMenu) => (
                   <>
                     <p className="px-4 py-1.5 text-xs text-gray-500 truncate">Signed in as {session?.user?.name}</p>
-                    {ADMIN.map(item => (
-                      <Link key={item.href} href={item.href} onClick={closeMenu} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600">
-                        {item.label}
-                      </Link>
-                    ))}
+                    {/* The admin pages in their groups, two columns, so ten links stay short. */}
+                    <div className="grid grid-cols-2 gap-x-2 px-2 pb-1">
+                      {ADMIN_GROUPS.map((group) => (
+                        <div key={group.label} className="py-1">
+                          <p className="px-2 pt-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-gray-500">{group.label}</p>
+                          {group.links.map((item) => (
+                            <Link key={item.href} href={item.href} onClick={closeMenu} className="block rounded px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600">
+                              {item.label}
+                            </Link>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
                     <SignOutButton
                       onSignedOut={close}
                       className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 border-t border-gray-100 mt-1 disabled:opacity-60"
@@ -309,7 +231,9 @@ export default function Navigation({
                   <p className="py-2 pl-1 text-sm text-gray-500 truncate">
                     Signed in as {session?.user?.name}
                   </p>
-                  <MobileGroup heading="Admin" items={ADMIN} onNavigate={close} />
+                  {ADMIN_GROUPS.map((group) => (
+                    <MobileGroup key={group.label} heading={`Admin: ${group.label}`} items={group.links} onNavigate={close} />
+                  ))}
                   <SignOutButton
                     onSignedOut={close}
                     className="block w-full text-left py-2 pl-1 text-red-600 hover:text-red-800 disabled:opacity-60"
