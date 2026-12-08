@@ -183,7 +183,7 @@ describe("validateSpeakingRequest", () => {
   it("writes every error message without dashes or exclamation points", () => {
     const result = validateSpeakingRequest({ consent: false, link: "x", setting: "hybrid" });
     for (const message of Object.values(result.errors)) {
-      expect(message).not.toMatch(/[–—!]/);
+      expect(message).not.toMatch(/[\u2013\u2014!]/);
     }
   });
 });
@@ -208,7 +208,7 @@ describe("speaking request constants", () => {
       ...BUDGET_OPTIONS,
     ];
     for (const option of all) {
-      expect(option.label).not.toMatch(/[–—!]/);
+      expect(option.label).not.toMatch(/[\u2013\u2014!]/);
     }
   });
 });

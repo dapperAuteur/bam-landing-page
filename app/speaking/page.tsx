@@ -32,7 +32,8 @@ const TOPICS: Topic[] = [
     summary:
       "How to check an AI agent when there is no answer key, why a person should approve what an agent does before it acts, and what my own evals caught.",
     links: [
-      { href: "/blog/multi-agent-eval-teardown", label: "Read the eval teardown" },
+      // Not /blog/multi-agent-eval-teardown until its correction (user task 128) is live.
+      { href: "/learn/quickstart-durable-hitl", label: "Human approval that survives a restart" },
       { href: "/blog/tool-calling-mcp-explained-for-beginners", label: "Tool calling and MCP, explained" },
       { href: "/learn", label: "Courses" },
     ],

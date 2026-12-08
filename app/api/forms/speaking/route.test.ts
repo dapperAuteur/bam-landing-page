@@ -114,7 +114,7 @@ describe("POST /api/forms/speaking", () => {
     expect(response.status).toBe(200);
     const json = await response.json();
     expect(json.success).toBe(true);
-    expect(json.message).not.toMatch(/[–—!]/);
+    expect(json.message).not.toMatch(/[\u2013\u2014!]/);
 
     expect(verifyRecaptcha).toHaveBeenCalledWith("test-token", "speaking_submit");
     expect(checkFormRateLimit).toHaveBeenCalledWith("203.0.113.7", "sam@example.com");
