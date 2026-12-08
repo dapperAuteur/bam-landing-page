@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useSession } from 'next-auth/react'
@@ -36,30 +36,105 @@ const ADMIN: NavItem[] = [
   { href: '/admin/logs', label: 'Logs' },
 ]
 
-/** Desktop hover/focus dropdown — mirrors the existing Admin dropdown pattern. */
-function NavDropdown({ label, items }: { label: string; items: NavItem[] }) {
+/**
+ * Desktop dropdown shell. Opens on hover, on click (Safari never focuses a clicked button, so
+ * focus-only menus did nothing there), and on keyboard focus; closes on Escape, on a click
+ * outside, and when focus leaves. The panel hangs from a padded wrapper (pt-2) instead of a
+ * margin, so the pointer never crosses a gap that would close the menu on its way down.
+ */
+function Dropdown({
+  button,
+  buttonClassName,
+  align = 'left',
+  width = 'w-52',
+  children,
+}: {
+  button: ReactNode
+  buttonClassName: string
+  align?: 'left' | 'right'
+  width?: string
+  children: (close: () => void) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  // True while the pointer is over the menu: a click then keeps it open instead of toggling it
+  // shut (hover already opened it; touch browsers also fire mouseenter before the click).
+  const hovering = useRef(false)
+  const id = useId()
+  const close = () => setOpen(false)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
   return (
-    <div className="relative group">
+    <div
+      ref={ref}
+      className="relative"
+      onMouseEnter={() => {
+        hovering.current = true
+        setOpen(true)
+      }}
+      onMouseLeave={() => {
+        hovering.current = false
+        setOpen(false)
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
+      }}
+    >
       <button
         type="button"
-        className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition-colors"
+        className={buttonClassName}
         aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => (hovering.current ? true : !o))}
       >
-        {label}
-        <ChevronDown className="w-4 h-4" aria-hidden="true" />
+        {button}
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
-      <div className="absolute left-0 mt-1 w-52 rounded-md border border-gray-200 bg-white shadow-lg py-1 z-50 hidden group-hover:block group-focus-within:block">
-        {items.map((item) => (
+      <div
+        id={id}
+        className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full pt-2 z-50 ${open ? 'block' : 'hidden'}`}
+      >
+        <div className={`${width} rounded-md border border-gray-200 bg-white shadow-lg py-1`}>{children(close)}</div>
+      </div>
+    </div>
+  )
+}
+
+function NavDropdown({ label, items }: { label: string; items: NavItem[] }) {
+  return (
+    <Dropdown
+      button={label}
+      buttonClassName="flex items-center gap-1 py-2 text-gray-700 hover:text-blue-600 transition-colors"
+    >
+      {(close) =>
+        items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+            onClick={close}
+            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600"
           >
             {item.label}
           </Link>
-        ))}
-      </div>
-    </div>
+        ))
+      }
+    </Dropdown>
   )
 }
 
@@ -109,8 +184,12 @@ export default function Navigation({
   const close = () => setIsOpen(false)
 
   return (
-    <nav className="bg-white shadow-lg fixed w-full z-50 ">
-      <div className="mx-2 container-max">
+    <nav className="bg-white shadow-lg fixed w-full z-50 px-4 sm:px-6 lg:px-8">
+      {/* Same frame as every page section (section-padding outside container-max), so the
+          logo and the menu line up with the content below at every width. The old
+          "mx-2 container-max" let mx-2 override mx-auto: the bar sat in the left 1280px
+          of wide screens while the page centered. */}
+      <div className="container-max">
         <div className="flex justify-between items-center py-4">
           <Link href="/" className="flex items-center" aria-label="Brand Anthony McDonald: Home">
             <Image
@@ -155,33 +234,33 @@ export default function Navigation({
             {/* Auth — admin controls collapse into one dropdown so the
                 authenticated bar is no wider than the logged-out one. */}
             {session ? (
-              <div className="relative group">
-                <button
-                  className="flex items-center gap-1 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
-                  aria-haspopup="true"
-                >
-                  Admin
-                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <div className="absolute right-0 mt-1 w-64 rounded-md border border-gray-200 bg-white shadow-lg py-1 z-50 hidden group-hover:block group-focus-within:block">
-                  <p className="px-4 py-1.5 text-xs text-gray-400 truncate">Signed in as {session?.user?.name}</p>
-                  {ADMIN.map(item => (
-                    <Link key={item.href} href={item.href} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                      {item.label}
-                    </Link>
-                  ))}
-                  <SignOutButton
-                    onSignedOut={close}
-                    className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 border-t border-gray-100 mt-1 disabled:opacity-60"
-                  />
-                  <SignOutEverywhereButton
-                    endSessionUrl={witusEndSessionUrl}
-                    onSignedOut={close}
-                    className="block w-full text-left px-4 py-2 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                    helpClassName="px-4 pb-2 text-xs text-gray-600"
-                  />
-                </div>
-              </div>
+              <Dropdown
+                button="Admin"
+                buttonClassName="flex items-center gap-1 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
+                align="right"
+                width="w-64"
+              >
+                {(closeMenu) => (
+                  <>
+                    <p className="px-4 py-1.5 text-xs text-gray-500 truncate">Signed in as {session?.user?.name}</p>
+                    {ADMIN.map(item => (
+                      <Link key={item.href} href={item.href} onClick={closeMenu} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600">
+                        {item.label}
+                      </Link>
+                    ))}
+                    <SignOutButton
+                      onSignedOut={close}
+                      className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 border-t border-gray-100 mt-1 disabled:opacity-60"
+                    />
+                    <SignOutEverywhereButton
+                      endSessionUrl={witusEndSessionUrl}
+                      onSignedOut={close}
+                      className="block w-full text-left px-4 py-2 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                      helpClassName="px-4 pb-2 text-xs text-gray-600"
+                    />
+                  </>
+                )}
+              </Dropdown>
             ) : (
               <Link
                 href="/login"
@@ -194,7 +273,7 @@ export default function Navigation({
 
           {/* Mobile menu button */}
           <button
-            className="xl:hidden"
+            className="xl:hidden -mr-2 p-2 text-gray-700 hover:text-blue-600"
             onClick={() => setIsOpen(!isOpen)}
             aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isOpen}
