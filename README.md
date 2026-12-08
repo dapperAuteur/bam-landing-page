@@ -82,7 +82,7 @@ Copy **[`.env.example`](./.env.example)** to `.env.local` and fill it in; that f
 - **Database**: `MONGODB_URI` (plus legacy aliases `MONGODB_CONNECTION_STRING` / `MONGO_URI` / `DATABASE_URL`, kept in sync)
 - **Auth**: `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `JWT_SECRET`
 - **Admin**: `ADMIN_EMAIL`, `ADMIN_API_KEY`
-- **reCAPTCHA v3**: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`. Required: every public form (contact, hire, partner, intake, education, guest speaker, workout feedback) verifies a token server-side and rejects submissions without one.
+- **reCAPTCHA v3**: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`. Required: every public form (contact, hire, partner, intake, speaking, education, guest speaker, workout feedback) verifies a token server-side and rejects submissions without one.
 - **Email (SMTP / Mailgun)**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
 - **Cloudinary**: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - **WitUS Inbox**: `INBOX_INGEST_URL`, `INBOX_INGEST_SECRET`, `INBOX_SOURCE_SLUG`
@@ -213,6 +213,7 @@ The NextAuth middleware does not touch this route: its matcher is `/admin/:path*
 | `/client-gallery/[galleryId]` | Client gallery viewer (access-code gated) |
 | `/portal/[projectId]` | Client project portal |
 | `/intake` · `/hire` · `/partner` | Client intake forms |
+| `/speaking` | Invite BAM to a show or event (podcast, stream, YouTube, conference, meetup, school, museum). Posts to `/api/forms/speaking`, which forwards to the WitUS Inbox as form type `speaking-invite` |
 | `/admin/*` | Admin dashboard (protected): `blog/posts`, `photos`, `galleries`, `approvals`, `projects`, `contact`, `logs` |
 | `/login` | Login page: email + password, plus "Sign in with WitUS" when ecosystem SSO is configured |
 | `/api/health` | Uptime probe: pings MongoDB, never cached. See [Health check](#health-check). |
