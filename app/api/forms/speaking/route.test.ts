@@ -188,6 +188,22 @@ describe("POST /api/forms/speaking", () => {
     const json = await response.json();
     expect(json.success).toBe(false);
     expect(json.message).toMatch(/try again/i);
+    // The limit that tripped may be a daily one, so the message must not promise an hour.
+    expect(json.message).not.toMatch(/hour/i);
+    expect(submitToInbox).not.toHaveBeenCalled();
+  });
+
+  it("rate limits by the same address the audit row stores", async () => {
+    // Characters the server strips must not give a sender a fresh per-email count.
+    await POST(post({ ...VALID, email: "  Sa<m@Example.com " }));
+    const limitedOn = checkFormRateLimit.mock.calls[0] as unknown as [string, string];
+    expect(limitedOn[1]).toBe("sam@example.com");
+  });
+
+  it("rejects an address the Inbox schema would refuse, before the Inbox POST", async () => {
+    const response = await POST(post({ ...VALID, email: "sam@example.c" }));
+    expect(response.status).toBe(400);
+    expect(Object.keys((await response.json()).errors)).toEqual(["email"]);
     expect(submitToInbox).not.toHaveBeenCalled();
   });
 

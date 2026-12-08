@@ -9,7 +9,7 @@ import { submitToInbox } from "@/lib/inbox/signedFetch";
 import {
   SPEAKING_FORM_TYPE,
   SPEAKING_RECAPTCHA_ACTION,
-  text,
+  cleanText,
   validateSpeakingRequest,
   type SpeakingFieldErrors,
   type SpeakingRequestBody,
@@ -43,9 +43,8 @@ interface AuditRecord {
   recaptchaScore?: number;
 }
 
-function sanitize(value: unknown): string {
-  return text(value).replace(/[<>]/g, "");
-}
+// The same cleaning validation measured, so what passed validation is what gets sent.
+const sanitize = cleanText;
 
 export async function handleSpeakingRequest(
   request: NextRequest
@@ -84,7 +83,9 @@ export async function handleSpeakingRequest(
 
   // After reCAPTCHA (a valid token is not a spend limit) and before the Inbox POST and the
   // notifications an accepted submission triggers.
-  const rateLimit = await checkFormRateLimit(ipAddress, text(body.email).toLowerCase());
+  // The same normalized address the audit row stores as payload.email, so the per-email
+  // limit counts this sender's earlier rows.
+  const rateLimit = await checkFormRateLimit(ipAddress, sanitize(body.email).toLowerCase());
   if (rateLimit.isLimited) {
     await Logger.warning(LogContext.SYSTEM, "speaking form: rate limited", {
       request,
@@ -93,8 +94,9 @@ export async function handleSpeakingRequest(
     return NextResponse.json(
       {
         success: false,
+        // No promised wait: the limit that tripped may be the hourly one or a daily one.
         message:
-          "Too many submissions from here today. Please wait an hour and try again, or email contact@brandanthonymcdonald.com.",
+          "Too many requests from here for now. Please try again later, or email contact@brandanthonymcdonald.com.",
       },
       { status: 429 }
     );

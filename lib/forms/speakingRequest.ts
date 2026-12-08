@@ -108,9 +108,24 @@ export function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// Same pattern as lib/utils/client.ts isValidEmail. Duplicated so this module carries no
-// `next/server` import into the client bundle.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * A field's value exactly as the server sends it on: trimmed, with `<` and `>` removed.
+ * Validation measures this value, not the raw one, so a name typed as "<<" cannot pass the
+ * length check and then reach the Inbox empty (its schema needs a non-empty name).
+ */
+export function cleanText(value: unknown): string {
+  return text(value).replace(/[<>]/g, "").trim();
+}
+
+// The WitUS Inbox ingest schema (witus-inbox app/api/ingest/route.ts) checks
+// `submitter_email` with zod's `z.string().email()`, whose default pattern is
+// `z.regexes.email` (zod 4). The site must accept nothing the Inbox rejects: an address
+// that passes here but fails there turns into a 502 and a lost request instead of a
+// "please enter a valid email" next to the field. Copied rather than imported so this
+// module stays free of a zod dependency in the client bundle. If the Inbox schema changes,
+// change this with it.
+const EMAIL_PATTERN =
+  /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 
 function isOption<T extends ReadonlyArray<{ value: string }>>(
   value: string,
@@ -140,17 +155,19 @@ export function validateSpeakingRequest(body: SpeakingRequestBody): {
 } {
   const errors: SpeakingFieldErrors = {};
 
-  const name = text(body.name);
+  const name = cleanText(body.name);
   if (name.length < FIELD_LIMITS.name.min) errors.name = "Please enter your name.";
   else if (name.length > FIELD_LIMITS.name.max)
     errors.name = `Keep your name under ${FIELD_LIMITS.name.max} characters.`;
 
+  // Raw, not cleaned: the pattern rejects `<` and `>`, so a valid address is sent unchanged
+  // and the rate limiter counts the same string the audit row stores.
   const email = text(body.email);
   if (!email) errors.email = "Please enter your email address.";
   else if (email.length > FIELD_LIMITS.email.max) errors.email = "That email address is too long.";
   else if (!EMAIL_PATTERN.test(email)) errors.email = "Please enter a valid email address.";
 
-  const organization = text(body.organization);
+  const organization = cleanText(body.organization);
   if (organization.length < FIELD_LIMITS.organization.min)
     errors.organization = "Please enter the name of your show, event or organization.";
   else if (organization.length > FIELD_LIMITS.organization.max)
@@ -166,7 +183,7 @@ export function validateSpeakingRequest(body: SpeakingRequestBody): {
   else if (!isOption(setting, SETTING_OPTIONS))
     errors.setting = "Please choose one of the listed settings.";
 
-  const location = text(body.location);
+  const location = cleanText(body.location);
   if ((setting === "in_person" || setting === "hybrid") && !location)
     errors.location = "Please enter the city or venue.";
   else if (location.length > FIELD_LIMITS.location.max)
@@ -179,7 +196,7 @@ export function validateSpeakingRequest(body: SpeakingRequestBody): {
     ["budgetDetails", "the budget details"],
   ];
   for (const [field, label] of optionalText) {
-    if (text(body[field]).length > FIELD_LIMITS[field].max) {
+    if (cleanText(body[field]).length > FIELD_LIMITS[field].max) {
       errors[field] = `Keep ${label} under ${FIELD_LIMITS[field].max} characters.`;
     }
   }
@@ -196,11 +213,11 @@ export function validateSpeakingRequest(body: SpeakingRequestBody): {
     }
   }
 
-  const link = text(body.link);
+  const link = cleanText(body.link);
   if (link.length > FIELD_LIMITS.link.max) errors.link = "That link is too long.";
   else if (link && !isValidLink(link)) errors.link = "Please enter a valid web address.";
 
-  const message = text(body.message);
+  const message = cleanText(body.message);
   if (message.length < FIELD_LIMITS.message.min)
     errors.message = `Please write at least ${FIELD_LIMITS.message.min} characters.`;
   else if (message.length > FIELD_LIMITS.message.max)

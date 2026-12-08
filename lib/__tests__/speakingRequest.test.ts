@@ -95,6 +95,42 @@ describe("validateSpeakingRequest", () => {
     expect(validateSpeakingRequest(validBody({ email: "a b@example.com" })).errors.email).toBeDefined();
   });
 
+  it("rejects every address the WitUS Inbox schema would reject", () => {
+    // Each of these passed the old loose pattern, then failed the Inbox's zod email check,
+    // so the visitor got a 502 and the request never reached the Inbox.
+    for (const email of [
+      "sam@example.c", // one-letter top-level domain
+      "sa%m@example.com", // character outside the Inbox's allowed set
+      "sa<m@example.com", // stripped later, so the rate limiter and the Inbox saw different strings
+      "sam@exa_mple.com", // underscore in the domain
+      ".sam@example.com", // leading dot
+      "sa..m@example.com", // two dots in a row
+      "sam@-example.com", // domain label starting with a hyphen
+    ]) {
+      expect(validateSpeakingRequest(validBody({ email })).errors.email, email).toBeDefined();
+    }
+  });
+
+  it("still accepts ordinary addresses the Inbox accepts", () => {
+    for (const email of [
+      "sam@example.com",
+      "Sam.Host@Example.co.uk",
+      "o'brien+shows@example.org",
+      "first_last-1@sub.example.io",
+    ]) {
+      expect(validateSpeakingRequest(validBody({ email })).ok, email).toBe(true);
+    }
+  });
+
+  it("measures text after the characters the server strips", () => {
+    // "<<" is two characters typed but nothing once `<` and `>` are removed, and the Inbox
+    // needs a non-empty submitter name.
+    const result = validateSpeakingRequest(
+      validBody({ name: "<<", organization: "<>", message: "<<<<<<<<<<<<", setting: "hybrid", location: "<>" })
+    );
+    expect(Object.keys(result.errors).sort()).toEqual(["location", "message", "name", "organization"]);
+  });
+
   it("requires a city or venue for in-person and hybrid events only", () => {
     expect(validateSpeakingRequest(validBody({ setting: "online", location: "" })).ok).toBe(true);
     for (const setting of ["in_person", "hybrid"]) {
