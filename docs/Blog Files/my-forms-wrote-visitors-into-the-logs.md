@@ -135,7 +135,7 @@ The reviews found more than the logging, and the same branches fixed it.
 ## Where it stands (December 9, 2026)
 
 - **Live:** the first pass, for the hire, partner, `/intake` and `/speaking` forms.
-- **Waiting to merge:** the logger, the remaining forms, the cleanup scripts and the Developer Relations title. Merged together in a test, the five branches had no conflicts, all 352 tests passed and the type check was clean.
+- **Waiting to merge:** the logger, the remaining forms, the client portal analytics, the cleanup scripts and the Developer Relations title, in one bundle with this post. On that bundle all 360 tests pass, and the type check and a production build are clean.
 - **Waiting on me:** running the audit and the redaction against production, and deciding on the 90-day expiry.
 
 ## What I would carry
