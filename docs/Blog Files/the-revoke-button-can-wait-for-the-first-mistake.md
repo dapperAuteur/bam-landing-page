@@ -6,7 +6,7 @@ Excerpt: Two days after path certificates went live on Learn.WitUS, four things 
          version of each. The one I nearly got wrong: deleting a wrong certificate does not remove it, because
          the app makes it again from the course completions behind it.
 Tags:    Learn.WitUS, Credentials, Operations, Runbooks, WitUS
-PUBLISH ONLY AFTER: witus-learn task 446 is merged, the Production deploy of main is green, and the 🧶 line shows on learn.witus.online/series/from-fiber-to-fabric. Publish after #211 (a-badge-needs-rules-before-it-needs-a-table), which it follows.
+PUBLISH ONLY AFTER: witus-learn task 448 (the bundle that replaced task 446) is merged, the Production deploy of main is green, and the 🧶 line shows on learn.witus.online/series/from-fiber-to-fabric. Publish after #211 (a-badge-needs-rules-before-it-needs-a-table), which it follows.
 -->
 
 # The Revoke Button Can Wait for the First Mistake
