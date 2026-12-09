@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { MongoClient } from 'mongodb';
+import clientPromise from '@/lib/db/mongodb';
 import {
   logGuestSpeakerEvent,
   checkGuestSpeakerRateLimit,
 } from '../../../lib/logging/guest-speaker-logger';
 import { notifyInbox } from '@/lib/inbox/notifyInbox';
 import { verifyRecaptcha } from '@/lib/recaptcha/verify';
-import { getClientIp } from '@/lib/utils/client';
+import { getClientIp, isValidEmail } from '@/lib/utils/client';
+import { cleanText, normalizeEmail } from '@/lib/forms/inboxFields';
+
+const FORM_TYPE = 'guest-speaker';
 
 interface GuestSpeakerSubmission {
   name: string;
@@ -16,43 +19,93 @@ interface GuestSpeakerSubmission {
   availability: string;
   message: string;
   submittedAt: Date;
+  /** Kept on the submission row only, where the rate limiter counts it. Never logged. */
+  ipAddress: string;
 }
 
-let client: MongoClient;
+const LIMITS = {
+  name: 120,
+  email: 200,
+  profession: 200,
+  expertise: 500,
+  availability: 500,
+  message: 4000,
+} as const;
 
-async function connectToDatabase() {
-  if (!client) {
-    const uri = process.env.MONGODB_URI;
-    if (!uri) {
-      throw new Error('MONGODB_URI environment variable is not set');
-    }
-    client = new MongoClient(uri);
-    await client.connect();
+type GuestSpeakerFields = Omit<GuestSpeakerSubmission, 'submittedAt' | 'ipAddress'>;
+
+/**
+ * The values the server validates, rate limits, stores and sends to the Inbox: cleaned once
+ * with the shared helper, the email lowercased. A field that is not a string becomes "".
+ */
+function cleanFields(body: Record<string, unknown>): GuestSpeakerFields {
+  return {
+    name: cleanText(body.name),
+    email: normalizeEmail(body.email),
+    profession: cleanText(body.profession),
+    expertise: cleanText(body.expertise),
+    availability: cleanText(body.availability),
+    message: cleanText(body.message),
+  };
+}
+
+function validate(fields: GuestSpeakerFields): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!fields.name) errors.name = 'Name is required.';
+  if (!fields.email) errors.email = 'Email is required.';
+  // The WitUS Inbox's own email check (lib/forms/inboxFields.ts), so nothing passes here and
+  // then gets the Inbox mirror refused.
+  else if (fields.email.length > LIMITS.email || !isValidEmail(fields.email)) {
+    errors.email = 'Please enter a valid email address.';
   }
-  return client.db('bam_portfolio');
+  if (!fields.profession) errors.profession = 'Profession is required.';
+  if (!fields.expertise) errors.expertise = 'Expertise is required.';
+  for (const key of ['name', 'profession', 'expertise', 'availability', 'message'] as const) {
+    if (!errors[key] && fields[key].length > LIMITS[key]) errors[key] = 'This field is too long.';
+  }
+  return errors;
 }
 
-// Strip angle brackets and trim — same one-liner the contact/education routes use.
-function sanitizeInput(input: string): string {
-  return input.trim().replace(/[<>]/g, '');
-}
-
+/**
+ * POST /api/guest-speaker (the AMA sports-broadcasting page). MongoDB
+ * (`guest_speaker_submissions`) is the system of record; the WitUS Inbox gets a non-blocking
+ * mirror.
+ *
+ * No log line on this path, in `guest_speaker_logs` or the console, carries the visitor's
+ * name, email, message, IP address or user agent. Until 2026-12-09 every log row held the
+ * name, email, IP address and user agent, because the rate limiter counted the log.
+ */
 export async function POST(request: NextRequest) {
   const ipAddress = getClientIp(request);
-  const userAgent = request.headers.get('user-agent') || 'unknown';
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    body = parsed as Record<string, unknown>;
+  } catch {
+    await logGuestSpeakerEvent({
+      event: 'guest_speaker_failure',
+      status: 'failure',
+      reason: 'Invalid request body',
+    });
+    return NextResponse.json(
+      { success: false, message: 'Invalid request format. Please reload the page and try again.' },
+      { status: 400 }
+    );
+  }
 
   try {
-    const body = await request.json();
-
-    // 1. reCAPTCHA v3 — reject failed / low-score tokens before doing any work.
-    const recaptcha = await verifyRecaptcha(body.recaptchaToken, 'guest_speaker_submit');
+    // 1. reCAPTCHA v3: reject failed or low-score tokens before doing any work.
+    const recaptcha = await verifyRecaptcha(
+      typeof body.recaptchaToken === 'string' ? body.recaptchaToken : undefined,
+      'guest_speaker_submit'
+    );
     if (!recaptcha.ok) {
       await logGuestSpeakerEvent({
         event: 'guest_speaker_spam',
         status: 'spam',
         reason: `reCAPTCHA rejected: ${recaptcha.reason}`,
-        ipAddress,
-        userAgent,
         metadata: { score: recaptcha.score },
       });
       return NextResponse.json(
@@ -64,40 +117,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Sanitize every field.
-    const name = sanitizeInput(body.name || '');
-    const email = sanitizeInput(body.email || '').toLowerCase();
-    const profession = sanitizeInput(body.profession || '');
-    const expertise = sanitizeInput(body.expertise || '');
-    const availability = sanitizeInput(body.availability || '');
-    const message = sanitizeInput(body.message || '');
-
-    // 3. Validate required fields.
-    if (!name || !email || !profession || !expertise) {
+    // 2. Clean every field once, and validate those values.
+    const fields = cleanFields(body);
+    const errors = validate(fields);
+    if (Object.keys(errors).length > 0) {
       await logGuestSpeakerEvent({
         event: 'guest_speaker_failure',
         status: 'failure',
-        reason: 'Missing required fields',
-        ipAddress,
-        userAgent,
+        reason: 'Form validation failed',
+        // The names of the fields that failed, not their values.
+        metadata: { invalidFields: Object.keys(errors) },
       });
-      return NextResponse.json(
-        { success: false, message: 'Please fill in all required fields.' },
-        { status: 400 }
-      );
+      const message = errors.email && Object.keys(errors).length === 1
+        ? errors.email
+        : 'Please fill in all required fields.';
+      return NextResponse.json({ success: false, message, errors }, { status: 400 });
     }
 
-    // 4. Rate-limit by IP + email.
-    const rateLimit = await checkGuestSpeakerRateLimit(ipAddress, email);
+    // 3. Rate limit by IP address and the cleaned email, counted in guest_speaker_submissions.
+    const rateLimit = await checkGuestSpeakerRateLimit(ipAddress, fields.email);
     if (rateLimit.isLimited) {
       await logGuestSpeakerEvent({
         event: 'guest_speaker_failure',
         status: 'failure',
         reason: rateLimit.reason,
-        name,
-        email,
-        ipAddress,
-        userAgent,
         metadata: { nextAllowedTime: rateLimit.nextAllowedTime },
       });
       return NextResponse.json(
@@ -106,53 +149,45 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 5. Persist to MongoDB (the system of record for this form).
-    const db = await connectToDatabase();
-    const collection = db.collection<GuestSpeakerSubmission>('guest_speaker_submissions');
-    const submission: GuestSpeakerSubmission = {
-      name,
-      email,
-      profession,
-      expertise,
-      availability,
-      message,
-      submittedAt: new Date(),
-    };
-    await collection.insertOne(submission);
+    // 4. Persist to MongoDB (the system of record for this form).
+    const client = await clientPromise;
+    const collection = client
+      .db('bam_portfolio')
+      .collection<GuestSpeakerSubmission>('guest_speaker_submissions');
+    const result = await collection.insertOne({ ...fields, submittedAt: new Date(), ipAddress });
 
-    // 6. Mirror the submission into the WitUS Inbox. Non-blocking: a failed
-    // dispatch is logged but does not affect the visitor's success response.
-    await notifyInbox(
-      {
-        form_type: 'guest-speaker',
-        submitter_email: email,
-        submitter_name: name,
-        priority: 'normal',
-        payload: { name, email, profession, expertise, availability, message },
-      });
+    // 5. Mirror the submission into the WitUS Inbox. Non-blocking: a failed dispatch is logged
+    // (form type and HTTP status) but does not affect the visitor's success response.
+    await notifyInbox({
+      form_type: FORM_TYPE,
+      submitter_email: fields.email,
+      submitter_name: fields.name,
+      priority: 'normal',
+      payload: { ...fields },
+    });
 
     await logGuestSpeakerEvent({
       event: 'guest_speaker_success',
       status: 'success',
-      name,
-      email,
-      ipAddress,
-      userAgent,
-      metadata: { profession, expertise, recaptchaScore: recaptcha.score },
+      metadata: {
+        submissionId: result.insertedId?.toString(),
+        recaptchaScore: recaptcha.score,
+      },
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Thank you for your interest! We will be in touch soon.',
+      message: 'Thank you for your interest. We will be in touch soon.',
     });
   } catch (error) {
-    console.error('Guest speaker submission error:', error);
+    // The error name only: a driver error message can echo the document.
+    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    console.error('Guest speaker submission error:', errorName);
     await logGuestSpeakerEvent({
       event: 'guest_speaker_failure',
       status: 'failure',
-      reason: error instanceof Error ? error.message : 'Unknown error',
-      ipAddress,
-      userAgent,
+      reason: 'Server error',
+      metadata: { error: errorName },
     });
 
     return NextResponse.json(

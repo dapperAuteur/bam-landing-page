@@ -1,6 +1,12 @@
 // lib/logging/guest-speaker-logger.ts
-import { MongoClient } from 'mongodb'
+import clientPromise from '@/lib/db/mongodb'
+import { checkSubmissionRateLimit, type FormRateLimitResult } from '@/lib/inbox/formRateLimit'
 
+/**
+ * One row in `guest_speaker_logs`. Since 2026-12-09 a row holds the event, its outcome and
+ * non-personal metadata only. Rows written before then also hold the visitor's name, email,
+ * IP address and user agent; the optional fields below describe those rows.
+ */
 export interface GuestSpeakerLog {
   _id?: string
   event: 'guest_speaker_success' | 'guest_speaker_failure' | 'guest_speaker_spam'
@@ -11,105 +17,48 @@ export interface GuestSpeakerLog {
   ipAddress?: string
   userAgent?: string
   timestamp: Date
-  metadata?: any
+  metadata?: Record<string, unknown>
 }
 
-let client: MongoClient
+/** What a caller may log: identifiers only, no name, email, IP address or user agent. */
+export type GuestSpeakerLogInput = Pick<GuestSpeakerLog, 'event' | 'status' | 'reason' | 'metadata'>
 
 async function connectToDatabase() {
-  if (!client) {
-    const uri = process.env.MONGODB_URI
-    if (!uri) {
-      throw new Error('MONGODB_URI environment variable is not set')
-    }
-    client = new MongoClient(uri)
-    await client.connect()
-  }
+  const client = await clientPromise
   return client.db('bam_portfolio')
 }
 
-export async function logGuestSpeakerEvent(log: Omit<GuestSpeakerLog, 'timestamp'>) {
+export async function logGuestSpeakerEvent(log: GuestSpeakerLogInput) {
   try {
     const db = await connectToDatabase()
     const collection = db.collection<GuestSpeakerLog>('guest_speaker_logs')
-    
     await collection.insertOne({
-      ...log,
+      event: log.event,
+      status: log.status,
+      reason: log.reason,
+      metadata: log.metadata,
       timestamp: new Date()
     })
   } catch (error) {
-    console.error('Failed to log guest speaker event:', error)
+    console.error('Failed to log guest speaker event:', error instanceof Error ? error.name : 'UnknownError')
   }
 }
 
 /**
- * Rate-limit guest-speaker submissions. Mirrors `checkRateLimit` in
- * contact-logger.ts: 3/hour and 10/day per IP, 5/day per email. Spam-flagged
- * rows are excluded from the counts so a blocked spammer can't lock out a
- * shared IP. Fails open (isLimited: false) if the DB read errors.
+ * Rate limit guest-speaker submissions: 3 per hour and 10 per day per IP address, 5 per day per
+ * email, counted in `guest_speaker_submissions` by the shared limiter (which fails open). Until
+ * 2026-12-09 it counted `guest_speaker_logs`, which is why those rows held the visitor's IP
+ * address and email.
  */
 export async function checkGuestSpeakerRateLimit(
   ipAddress: string,
   email?: string
-): Promise<{ isLimited: boolean; reason?: string; nextAllowedTime?: Date }> {
-  try {
-    const db = await connectToDatabase()
-    const logs = db.collection<GuestSpeakerLog>('guest_speaker_logs')
-
-    const hourLimit = 3
-    const dayLimit = 10
-    const emailDayLimit = 5
-
-    const now = new Date()
-    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-
-    const hourlySubmissions = await logs.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneHourAgo },
-      status: { $ne: 'spam' },
-    })
-    if (hourlySubmissions >= hourLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded hourly limit of ${hourLimit} submissions`,
-        nextAllowedTime: new Date(oneHourAgo.getTime() + 60 * 60 * 1000),
-      }
-    }
-
-    const dailySubmissions = await logs.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneDayAgo },
-      status: { $ne: 'spam' },
-    })
-    if (dailySubmissions >= dayLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded daily limit of ${dayLimit} submissions`,
-        nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000),
-      }
-    }
-
-    if (email) {
-      const emailDailySubmissions = await logs.countDocuments({
-        email,
-        timestamp: { $gte: oneDayAgo },
-        status: { $ne: 'spam' },
-      })
-      if (emailDailySubmissions >= emailDayLimit) {
-        return {
-          isLimited: true,
-          reason: `Exceeded daily limit of ${emailDayLimit} submissions per email`,
-          nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000),
-        }
-      }
-    }
-
-    return { isLimited: false }
-  } catch (error) {
-    console.error('Failed to check guest speaker rate limit:', error)
-    return { isLimited: false }
-  }
+): Promise<FormRateLimitResult> {
+  return checkSubmissionRateLimit(
+    { collection: 'guest_speaker_submissions', emailField: 'email' },
+    ipAddress,
+    email
+  )
 }
 
 export async function getRecentGuestSpeakerLogs(limit: number = 50): Promise<GuestSpeakerLog[]> {
