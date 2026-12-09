@@ -148,7 +148,7 @@ export default function FishersRabbitInfographic() {
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
                             <div>
                                 <h3 className="font-bold text-xl mb-2 text-gray-800 font-serif">The Cottontail&apos;s Shifting Menu</h3>
-                                <p className="text-sm text-gray-600 mb-4">A rabbit&apos;s diet in Fishers is a tale of two seasons. Summer brings lush greens, while winter forces a switch to woody browse—a shift that often brings them into conflict with homeowners.</p>
+                                <p className="text-sm text-gray-600 mb-4">A rabbit&apos;s diet in Fishers is a tale of two seasons. Summer brings lush greens, while winter forces a switch to woody browse, a shift that often brings them into conflict with homeowners.</p>
                                 <div className="h-[350px] max-h-[450px] w-full max-w-[600px] mx-auto"><canvas ref={dietChartRef}></canvas></div>
                             </div>
                             <div>
@@ -212,7 +212,7 @@ export default function FishersRabbitInfographic() {
                             </div>
                             <div>
                                 <h3 className="font-bold text-xl mb-2 text-gray-800 font-serif">The &quot;Edge Habitat&quot; Advantage</h3>
-                                <p className="text-sm text-gray-600 mb-4">Suburban yards are ideal for cottontails because they provide &quot;edges&quot;—open lawns for feeding right next to protective cover like shrubs and decks for a quick escape.</p>
+                                <p className="text-sm text-gray-600 mb-4">Suburban yards are ideal for cottontails because they provide &quot;edges&quot;: open lawns for feeding right next to protective cover like shrubs and decks for a quick escape.</p>
                                 <div className="w-full aspect-video bg-[#E8E3DD] rounded-lg p-4 flex items-center justify-center relative">
                                     <div className="absolute left-4 top-4 bottom-4 w-1/2 bg-[#A8D8B9] rounded-lg flex flex-col items-center justify-center p-2 shadow-inner"><span className="text-3xl">☘️</span><p className="font-bold text-center text-[#3B6E4C]">Open Lawn<br/>(Foraging)</p></div>
                                     <div className="absolute right-4 top-4 bottom-4 w-1/2 bg-[#776B5D] rounded-lg flex flex-col items-center justify-center p-2 shadow-inner"><span className="text-3xl">🌳</span><p className="font-bold text-center text-white">Dense Cover<br/>(Safety)</p></div>

@@ -10,6 +10,11 @@
  * and from `hire` / `partner`.
  */
 
+import { cleanText, isInboxEmail } from "./inboxFields";
+
+// Re-exported: the speaking handler and its tests import it from here.
+export { cleanText };
+
 /** The Inbox `form_type` for these submissions. Free text in the Inbox; no registration needed. */
 export const SPEAKING_FORM_TYPE = "speaking-invite";
 
@@ -108,25 +113,6 @@ export function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * A field's value exactly as the server sends it on: trimmed, with `<` and `>` removed.
- * Validation measures this value, not the raw one, so a name typed as "<<" cannot pass the
- * length check and then reach the Inbox empty (its schema needs a non-empty name).
- */
-export function cleanText(value: unknown): string {
-  return text(value).replace(/[<>]/g, "").trim();
-}
-
-// The WitUS Inbox ingest schema (witus-inbox app/api/ingest/route.ts) checks
-// `submitter_email` with zod's `z.string().email()`, whose default pattern is
-// `z.regexes.email` (zod 4). The site must accept nothing the Inbox rejects: an address
-// that passes here but fails there turns into a 502 and a lost request instead of a
-// "please enter a valid email" next to the field. Copied rather than imported so this
-// module stays free of a zod dependency in the client bundle. If the Inbox schema changes,
-// change this with it.
-const EMAIL_PATTERN =
-  /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
-
 function isOption<T extends ReadonlyArray<{ value: string }>>(
   value: string,
   options: T
@@ -165,7 +151,8 @@ export function validateSpeakingRequest(body: SpeakingRequestBody): {
   const email = text(body.email);
   if (!email) errors.email = "Please enter your email address.";
   else if (email.length > FIELD_LIMITS.email.max) errors.email = "That email address is too long.";
-  else if (!EMAIL_PATTERN.test(email)) errors.email = "Please enter a valid email address.";
+  // The Inbox's own check (lib/forms/inboxFields.ts), shared with hire, partner and intake.
+  else if (!isInboxEmail(email)) errors.email = "Please enter a valid email address.";
 
   const organization = cleanText(body.organization);
   if (organization.length < FIELD_LIMITS.organization.min)

@@ -82,7 +82,7 @@ export default function RabbitHolePart5() {
         <div className="prose prose-lg prose-gray max-w-none">
           <p className="text-lg text-gray-700 leading-relaxed">
             After solving the race condition with feedback screens in <a href="/blog/rabbit-holes-part-4" className="text-blue-600 hover:text-blue-800">Part 4</a>, 
-            my flashcard app was technically solid. But real applications aren't just about elegant code—they're about business sustainability.
+            my flashcard app was technically solid. But real applications aren't just about elegant code. They're about business sustainability.
           </p>
           
           <div className="bg-green-50 border-l-4 border-green-500 p-6 my-8">
@@ -481,7 +481,7 @@ const canUseReverse = status === 'authenticated' &&
 
         <div className="bg-blue-50 border-l-4 border-blue-500 p-6">
           <p className="text-lg font-semibold text-blue-900">
-            The most valuable developers don't just build features—they build 
+            The most valuable developers don't just build features. They build 
             <strong> sustainable competitive advantages</strong>.
           </p>
         </div>

@@ -248,7 +248,7 @@ export default function AdminBlogPage() {
             <span>
               {filteredPosts.length === 0
                 ? 'No matches'
-                : `Showing ${pageStart + 1}–${Math.min(pageStart + PAGE_SIZE, filteredPosts.length)} of ${filteredPosts.length}`}
+                : `Showing ${pageStart + 1} to ${Math.min(pageStart + PAGE_SIZE, filteredPosts.length)} of ${filteredPosts.length}`}
               {filteredPosts.length !== posts.length && ` (filtered from ${posts.length})`}
             </span>
             {totalPages > 1 && (

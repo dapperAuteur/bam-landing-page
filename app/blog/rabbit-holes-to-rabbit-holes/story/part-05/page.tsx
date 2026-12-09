@@ -105,7 +105,7 @@ export default function RabbitHolePart5Story() {
                   and guess the translation, other times the opposite."
                 </p>
                 <p className="text-blue-700 mt-2 text-sm">
-                  — Language learner, via contact form
+                  Language learner, via contact form
                 </p>
               </div>
             </div>
@@ -175,7 +175,7 @@ export default function RabbitHolePart5Story() {
           <p className="text-lg text-gray-700 mb-4">
             For language learners, reverse study doubles the learning value. Instead of just 
             recognizing translations, they practice both directions of recall. This wasn't 
-            just a feature—it was a competitive advantage.
+            just a feature. It was a competitive advantage.
           </p>
           <div className="bg-blue-100 rounded-lg p-6">
             <h4 className="font-semibold text-blue-900 mb-3">The Business Strategy</h4>
@@ -355,7 +355,7 @@ export async function POST(request) {
             The Conversion Psychology Masterclass
           </h2>
           <p className="text-lg text-gray-700 mb-8">
-            The sign-up modal wasn't just a dialog box—it was a carefully crafted conversion experience 
+            The sign-up modal wasn't just a dialog box. It was a carefully crafted conversion experience 
             based on psychological principles:
           </p>
           
@@ -430,7 +430,7 @@ return (
 
     {/* Urgency and trust signals */}
     <button className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 px-4 rounded-lg font-semibold text-lg">
-      Start Learning Better — Free
+      Start Learning Better (Free)
     </button>
     
     <div className="mt-4 pt-4 border-t border-gray-200">
@@ -479,7 +479,7 @@ return (
             The Business Impact
           </h2>
           <p className="text-lg text-gray-700 text-center mb-8">
-            This wasn't just a technical success—it was a business transformation:
+            This wasn't just a technical success. It was a business transformation:
           </p>
           
           <div className="grid md:grid-cols-2 gap-8 mb-8">
@@ -579,7 +579,7 @@ return (
 
           <div className="bg-gradient-to-r from-purple-100 to-blue-100 rounded-xl p-6 text-center">
             <p className="text-xl font-bold text-gray-900 mb-3">
-              The most valuable developers don't just build features—they build 
+              The most valuable developers don't just build features. They build 
               <span className="text-purple-600"> sustainable competitive advantages</span>.
             </p>
           </div>

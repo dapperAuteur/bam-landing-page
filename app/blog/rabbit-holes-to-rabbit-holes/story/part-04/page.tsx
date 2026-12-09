@@ -332,7 +332,7 @@ export default function CardFeedback() {
             The Unexpected Magic
           </h2>
           <p className="text-lg text-gray-700 mb-8">
-            The feedback screens didn't just solve the race condition—they transformed 
+            The feedback screens didn't just solve the race condition. They transformed 
             the entire learning experience in ways I never anticipated:
           </p>
           
@@ -384,7 +384,7 @@ export default function CardFeedback() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900">Visual Clarity</h3>
-                  <p className="text-gray-700 text-sm">Green for correct, red for incorrect—clear feedback that reinforces outcomes</p>
+                  <p className="text-gray-700 text-sm">Green for correct, red for incorrect: clear feedback that reinforces outcomes</p>
                 </div>
               </div>
 
@@ -449,7 +449,7 @@ export default function CardFeedback() {
             The Design Principle That Changed Everything
           </h2>
           <blockquote className="text-2xl md:text-3xl font-bold text-purple-100 mb-8 leading-relaxed">
-            "Constraints aren't always obstacles to overcome—sometimes they're 
+            "Constraints aren't always obstacles to overcome. Sometimes they're 
             opportunities to create something better."
           </blockquote>
           <p className="text-lg text-purple-200 max-w-3xl mx-auto leading-relaxed">
@@ -550,8 +550,8 @@ export default function CardFeedback() {
           <div className="bg-gradient-to-r from-amber-900 to-orange-900 rounded-xl p-6 mb-8">
             <h3 className="text-xl font-semibold text-amber-100 mb-3">Coming in Part 5</h3>
             <p className="text-amber-200">
-              How I built the "Study Direction" feature—allowing users to study cards 
-              in reverse—and architected it for different user tiers without breaking 
+              How I built the "Study Direction" feature (allowing users to study cards 
+              in reverse) and architected it for different user tiers without breaking 
               existing functionality.
             </p>
           </div>

@@ -7,7 +7,7 @@ import { sortFeatured } from '../../../lib/blog/featuredSort'
 
 export const metadata: Metadata = {
   title: 'Legacy Blog | Brand Anthony McDonald',
-  description: 'The archived blog — stories spanning Indigenous history, technical innovations, business insights, and the journey to becoming the world\'s fastest centenarian.',
+  description: 'The archived blog: stories spanning Indigenous history, technical innovations, business insights, and the journey to becoming the world\'s fastest centenarian.',
   alternates: { canonical: '/blog/legacy' },
 }
 
@@ -29,7 +29,7 @@ export default async function LegacyBlogPage() {
             </p>
             <p className="text-amber-800 text-sm mt-0.5">
               This page collects earlier posts and is kept for reference. Content is gradually moving to the
-              new content system — some posts here may look or behave differently than newer articles.
+              new content system, so some posts here may look or behave differently than newer articles.
             </p>
           </div>
         </div>

@@ -86,16 +86,16 @@ const PLATFORM_LABELS: Array<{ key: PlatformKey; label: string }> = [
 
 const BUDGET_LABELS: Array<{ key: BudgetKey; label: string }> = [
   { key: "under_5k", label: "Under $5k" },
-  { key: "5k_15k", label: "$5k – $15k" },
-  { key: "15k_50k", label: "$15k – $50k" },
-  { key: "50k_150k", label: "$50k – $150k" },
+  { key: "5k_15k", label: "$5k to $15k" },
+  { key: "15k_50k", label: "$15k to $50k" },
+  { key: "50k_150k", label: "$50k to $150k" },
   { key: "150k_plus", label: "$150k+" },
   { key: "discuss", label: "Let's discuss" },
 ];
 
 const URGENCY_LABELS: Array<{ key: UrgencyKey; label: string }> = [
   { key: "exploring", label: "Just exploring" },
-  { key: "soon", label: "Planning to start in 1–3 months" },
+  { key: "soon", label: "Planning to start in 1 to 3 months" },
   { key: "actively_recruiting", label: "Actively recruiting now" },
 ];
 
@@ -480,7 +480,7 @@ function SurveyFormInner() {
                       rows={4}
                       aria-invalid={!!errors.mustHaves}
                       className={textareaClass(!!errors.mustHaves)}
-                      placeholder="3–5 features the app can't ship without."
+                      placeholder="3 to 5 features the app can't ship without."
                       required
                     />
                     {errors.mustHaves && (

@@ -70,7 +70,7 @@ export default function GuestSpeakerPage() {
                 Our students operate at the 5A level. They are filming games, running switchers, and commentating live. They have the technical spark, but they need the career roadmap.
               </p>
               <p className="text-gray-600 text-lg leading-relaxed">
-                Whether you are a camera operator, producer, on-air talent, or work in a completely different field—your story validates their passion.
+                Whether you are a camera operator, producer, on-air talent, or work in a completely different field, your story validates their passion.
               </p>
             </div>
             <div className="bg-white rounded-2xl p-8 border border-gray-200 shadow-sm">
@@ -195,7 +195,7 @@ export default function GuestSpeakerPage() {
             />
             <FAQItem
               q="What if I don't work in sports?"
-              a="We welcome all professionals! The skills you use—communication, technology, leadership—are transferable and valuable for our students to hear about."
+              a="We welcome all professionals! The skills you use (communication, technology, leadership) are transferable and valuable for our students to hear about."
             />
             <FAQItem
               q="Do I need to prepare a presentation?"
@@ -272,7 +272,7 @@ function SignUpFormInner() {
 
     if (!executeRecaptcha) {
       setStatus('error');
-      setStatusMessage("Security check isn't ready yet — give it a second and try again.");
+      setStatusMessage("Security check isn't ready yet. Give it a second and try again.");
       return;
     }
 
@@ -425,7 +425,7 @@ function SignUpFormInner() {
           Note: This form expresses interest. We will email you to finalize the booking.
         </p>
         <p className="text-center text-gray-400 text-xs mt-2">
-          Protected by reCAPTCHA — Google&apos;s{' '}
+          Protected by reCAPTCHA. Google&apos;s{' '}
           <a href="https://policies.google.com/privacy" className="underline hover:text-gray-600">Privacy Policy</a>{' '}
           and{' '}
           <a href="https://policies.google.com/terms" className="underline hover:text-gray-600">Terms</a>{' '}

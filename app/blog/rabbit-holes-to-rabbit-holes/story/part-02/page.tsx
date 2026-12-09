@@ -202,7 +202,7 @@ export default function RabbitHolePart2Story() {
           <TimelineEvent title="The Realization" emotion="discovery" isActive>
             <div className="space-y-4">
               <p className="text-gray-700 leading-relaxed">
-                This wasn't just a bug—it was a fundamental misunderstanding of React's rendering cycle. 
+                This wasn't just a bug. It was a fundamental misunderstanding of React's rendering cycle. 
                 The Context API had fixed the data problem but exposed a timing problem I never knew existed.
               </p>
               
@@ -288,7 +288,7 @@ export default function RabbitHolePart2Story() {
 
               <div className="bg-purple-50 border-l-4 border-purple-500 p-6">
                 <p className="text-purple-800 font-semibold">
-                  The race condition wasn't a setback—it was the next level of understanding React's architecture.
+                  The race condition wasn't a setback. It was the next level of understanding React's architecture.
                 </p>
               </div>
             </div>
@@ -324,7 +324,7 @@ export default function RabbitHolePart2Story() {
                 <p>
                   Once again, I chose the most architecturally sound but complex solution. Moving the flip state 
                   to the parent component gave me complete control over timing. No more hoping React's effects 
-                  would fire at the right time—I was guaranteeing it.
+                  would fire at the right time. I was guaranteeing it.
                 </p>
               </div>
             </div>
@@ -393,7 +393,7 @@ export default function StudyCard({
               <h4 className="font-semibold text-yellow-900 mb-3">The Next Challenger Appears</h4>
               <p className="text-yellow-800">
                 The race condition was solved, but now users were landing on "Session Complete" screens 
-                when they hadn't even started studying. This wasn't a race condition—it was an edge case 
+                when they hadn't even started studying. This wasn't a race condition. It was an edge case 
                 in my state logic that the previous bugs had been masking.
               </p>
               <div className="mt-4 bg-white rounded-lg p-4 border-l-4 border-yellow-500">

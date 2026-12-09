@@ -245,7 +245,7 @@ export const shuffleArray = <T,>(array: T[]): T[] => {
             </div>
             
             <p className="text-gray-700 leading-relaxed">
-              This wasn't just annoying—it was breaking the core experience. But more importantly, 
+              This wasn't just annoying. It was breaking the core experience. But more importantly, 
               this "simple" feature had exposed a critical flaw in my app's architecture.
             </p>
           </TimelineEvent>
@@ -299,7 +299,7 @@ export const shuffleArray = <T,>(array: T[]): T[] => {
               <div className="bg-blue-900 rounded-lg p-6 text-white">
                 <h4 className="font-semibold mb-3">Why I Chose the Hard Way</h4>
                 <p>
-                  I could have taken the quick fix. But I'm not building for just today—I'm building 
+                  I could have taken the quick fix. But I'm not building for just today. I'm building 
                   for the long haul. The Context API provided the most robust foundation for future features.
                 </p>
               </div>
@@ -332,7 +332,7 @@ export const shuffleArray = <T,>(array: T[]): T[] => {
               The Real Transformation
             </h2>
             <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              This wasn't just about fixing a bug—it was about becoming someone who builds 
+              This wasn't just about fixing a bug. It was about becoming someone who builds 
               instead of just consumes
             </p>
           </div>
@@ -406,7 +406,7 @@ export const shuffleArray = <T,>(array: T[]): T[] => {
           </h2>
           <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
             The race condition bug would lead to even more discoveries. In Part 2, I'll show you 
-            how fixing architecture problems reveals UI timing issues—and how each solution 
+            how fixing architecture problems reveals UI timing issues, and how each solution 
             teaches you something new.
           </p>
           

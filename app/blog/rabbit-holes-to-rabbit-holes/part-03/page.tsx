@@ -176,7 +176,7 @@ export default function BlogPost() {
 
       <p>*[Video comig soon: Study session starts → Cards are shuffled → Screen refreshes → Back to setup with original card order]*</p>
 
-      <p>This wasn't just annoying—it was breaking the core user experience. But the real problem was deeper than the bug itself. This "simple" shuffle feature had exposed a critical flaw in my app's architecture.</p>
+      <p>This wasn't just annoying. It was breaking the core user experience. But the real problem was deeper than the bug itself. This "simple" shuffle feature had exposed a critical flaw in my app's architecture.</p>
 
       <p>
         <strong>The Root Cause: A State Management Anti-Pattern</strong>
@@ -194,7 +194,7 @@ export default function BlogPost() {
         <li>7. <b>Fresh API data = original, unshuffled order</b></li>
       </ol>
 
-      <p>The problem wasn't the shuffle function—it was that the component responsible for data fetching was getting destroyed and recreated, losing all the work the shuffle function had done.</p>
+      <p>The problem wasn't the shuffle function. It was that the component responsible for data fetching was getting destroyed and recreated, losing all the work the shuffle function had done.</p>
 
       <p>This is a classic React anti-pattern: <b>letting temporary child components own critical data.</b></p>
 
@@ -227,7 +227,7 @@ export default function BlogPost() {
 
       <p><strong>The Long-Term Thinking</strong></p>
 
-      <p>I could have taken the quick fix with Option 1. It would have solved the immediate problem and gotten users back to studying. But I'm not building this app for just today—I'm building it for the long haul.</p>
+      <p>I could have taken the quick fix with Option 1. It would have solved the immediate problem and gotten users back to studying. But I'm not building this app for just today. I'm building it for the long haul.</p>
 
       <p>The Context API provided the most robust foundation for future features:
         <ol>
@@ -259,7 +259,7 @@ export default function BlogPost() {
 
       <p>As soon as I deployed the Context API solution, I discovered a much more subtle bug. Users were reporting that sometimes they'd see the *answer* to a flashcard before they could even read the <i>question</i>.</p>
 
-      <p>This was a race condition in my UI state management—and it led to the next rabbit hole in my developer journey.</p>
+      <p>This was a race condition in my UI state management, and it led to the next rabbit hole in my developer journey.</p>
 
       <h2>The Transformation</h2>
 

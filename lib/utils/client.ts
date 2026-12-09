@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { isInboxEmail } from '@/lib/forms/inboxFields'
 // import { clsx, type ClassValue } from "clsx"
 // import { twMerge } from "tailwind-merge"
 
@@ -31,9 +32,11 @@ export function getClientIp(request: NextRequest): string {
 }
 
 /**
- * Validate email format
+ * Validate an email address the way the WitUS Inbox does (zod's email pattern, see
+ * lib/forms/inboxFields.ts), so a form that forwards to the Inbox never accepts an address
+ * the Inbox then rejects with a 400 (which the visitor sees as a 502). The older
+ * `[^\s@]+@[^\s@]+\.[^\s@]+` check let through addresses such as `sam@example.c`.
  */
 export function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return emailRegex.test(email.trim())
+  return isInboxEmail(email.trim())
 }

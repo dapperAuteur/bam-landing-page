@@ -356,7 +356,7 @@ export default function StudySessionManager() {
           <p className="text-gray-700">
             When users clicked "Got it Right" or "Got it Wrong," there was still a brief moment where 
             they might see the answer to the next card before seeing the question. This wasn't a state 
-            management bug—it was a UX problem that would lead to the most elegant solution in my entire debugging journey.
+            management bug. It was a UX problem that would lead to the most elegant solution in my entire debugging journey.
           </p>
         </div>
       </section>

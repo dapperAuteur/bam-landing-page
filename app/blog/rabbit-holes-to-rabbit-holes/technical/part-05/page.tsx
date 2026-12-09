@@ -135,7 +135,7 @@ export default function RabbitHolePart5Technical() {
                   "Can I study cards in reverse? Sometimes I want to see my native language and guess the translation, 
                   other times see the translation and guess the meaning."
                 </p>
-                <p className="text-blue-600 text-sm mt-2">— Language learning user feedback</p>
+                <p className="text-blue-600 text-sm mt-2">Language learning user feedback</p>
               </div>
               
               <div className="grid md:grid-cols-3 gap-4">
@@ -662,7 +662,7 @@ export default function RabbitHolePart5Technical() {
                                 onClick={handleSignUp}
                                 className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 px-4 rounded-lg font-semibold text-lg hover:from-blue-700 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
                               >
-                                Start Learning Better — Free
+                                Start Learning Better (Free)
                               </button>
                               
                               <button 

@@ -68,7 +68,7 @@ export default function GuestSpeakerPage() {
                 Our students operate at the 5A level. They are filming games, running switchers, and commentating live. They have the technical spark, but they need the career roadmap.
               </p>
               <p className="text-gray-400 text-lg leading-relaxed">
-                Whether you are a camera operator, producer, on-air talent, or work in a completely different field—your story validates their passion.
+                Whether you are a camera operator, producer, on-air talent, or work in a completely different field, your story validates their passion.
               </p>
             </div>
             <div className="bg-gray-800 rounded-2xl p-8 border border-gray-700">
@@ -246,7 +246,7 @@ export default function GuestSpeakerPage() {
             />
             <FAQItem 
               q="What if I don't work in sports?" 
-              a="We welcome all professionals! The skills you use—communication, technology, leadership—are transferable and valuable for our students to hear about." 
+              a="We welcome all professionals! The skills you use (communication, technology, leadership) are transferable and valuable for our students to hear about." 
             />
             <FAQItem 
               q="Do I need to prepare a presentation?" 

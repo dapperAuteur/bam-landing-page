@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getPageMetadata } from "@/lib/seo";
 import {
   getCourse,
@@ -16,26 +15,28 @@ export const metadata = getPageMetadata({
   path: `/learn/${SLUG}`,
 });
 
+// The four lessons as the course README names them
+// (witus-triage-agent docs/course/module-0-durable-hitl/README.md, read 2026-12-08).
 const LESSONS = [
   {
     n: 1,
-    title: "The silent failure",
-    body: "Watch a human-in-the-loop agent lose its interrupt state the moment the worker restarts, and why in-memory state is the trap.",
+    title: "The crash test",
+    body: "Run the human-in-the-loop agent with the in-memory checkpointer, pause it on interrupt(), kill the process, and try to resume in a fresh one. The paused state is gone.",
   },
   {
     n: 2,
-    title: "What a checkpointer persists",
-    body: "The LangGraph checkpointer interface: what gets saved, when, and how a thread resumes exactly where it paused.",
+    title: "Swap to the Postgres checkpointer",
+    body: "Point the agent at a local Postgres and swap MemorySaver for PostgresSaver, about 10 lines, then rerun the same crash test. The fresh process resumes the thread.",
   },
   {
     n: 3,
-    title: "The 10-line fix",
-    body: "Swap the in-memory saver for a Postgres checkpointer, the whole change, wired and explained.",
+    title: "Durable interrupt patterns",
+    body: "What lives in the checkpointer and what stays in memory, why a node that calls interrupt() re-runs from its first line and must stay idempotent, and the rule the triage agent follows.",
   },
   {
     n: 4,
-    title: "Proving durability",
-    body: "Kill the worker mid-interrupt, restart it, and watch the agent resume the human approval it was waiting on.",
+    title: "Verify in LangSmith",
+    body: "Find the interrupted thread and confirm the pause and the resume are stitched into one continuous trace across the crash.",
   },
 ];
 
@@ -54,9 +55,7 @@ export default function QuickstartCoursePage() {
             </p>
             <h1 className="text-4xl md:text-5xl font-bold mb-4">{course.title}</h1>
             <p className="text-xl text-blue-100 mb-4">{course.pitch}</p>
-            {course.shipDate && (
-              <p className="text-blue-200 font-medium">Ships ~{course.shipDate}</p>
-            )}
+            {course.note && <p className="text-blue-200 font-medium">{course.note}</p>}
           </div>
         </div>
       </section>
@@ -104,6 +103,18 @@ export default function QuickstartCoursePage() {
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-4">Links</h2>
               <ul className="space-y-2">
+                {course.courseUrl && (
+                  <li>
+                    <a
+                      href={course.courseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 font-medium"
+                    >
+                      The Quickstart on GitHub ↗
+                    </a>
+                  </li>
+                )}
                 <li>
                   <a
                     href={course.repoUrl}
@@ -111,7 +122,7 @@ export default function QuickstartCoursePage() {
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:text-blue-800 font-medium"
                   >
-                    Repo, README outline ↗
+                    The WitUS Triage Agent repo ↗
                   </a>
                 </li>
               </ul>
@@ -120,23 +131,26 @@ export default function QuickstartCoursePage() {
         </div>
       </section>
 
-      {/* Notify CTA */}
+      {/* Start CTA */}
       <section className="section-padding pt-0">
         <div className="container-max">
-          <div className="max-w-4xl mx-auto bg-white border-2 border-amber-200 rounded-2xl p-8 md:p-10 shadow-md text-center">
+          <div className="max-w-4xl mx-auto bg-white border-2 border-blue-200 rounded-2xl p-8 md:p-10 shadow-md text-center">
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3">
-              Not shipped yet, want a nudge when it is?
+              Start the Quickstart
             </h2>
             <p className="text-gray-700 mb-6 text-lg leading-relaxed">
-              This Quickstart ships ~{course.shipDate}. Send a quick note and
-              I&apos;ll tell you the day it&apos;s live.
+              One notebook, four lessons, about 35 minutes, and one local Postgres.
+              Clone the repo, open the notebook and run it top to bottom.
             </p>
-            <Link
-              href="/hire?utm_campaign=quickstart-notify"
+            <a
+              href={course.courseUrl ?? course.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-block btn-primary bg-blue-600 text-white hover:bg-blue-700 text-lg"
             >
-              Notify me when it ships →
-            </Link>
+              Open the Quickstart on GitHub ↗
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
           </div>
         </div>
       </section>
