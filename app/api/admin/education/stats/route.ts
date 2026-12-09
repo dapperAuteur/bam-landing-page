@@ -24,13 +24,12 @@ export async function GET(request: NextRequest) {
     const unauthorized = await assertAdminOrUnauthorized()
     if (unauthorized) {
       await Logger.error(LogContext.SYSTEM, 'Admin education stats error', {
-        request,
         metadata: { error: 'Unauthorized' }
       })
       return unauthorized
     }
 
-    await Logger.info(LogContext.SYSTEM, "Admin education stats request", { request })
+    await Logger.info(LogContext.SYSTEM, "Admin education stats request")
 
     const db = await connectToDatabase()
     const educationCollection = db.collection('education_submissions')
@@ -168,7 +167,6 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     await Logger.error(LogContext.SYSTEM, 'Admin education stats error', {
-      request,
       metadata: { error: String(error) }
     })
 

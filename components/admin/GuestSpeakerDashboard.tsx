@@ -126,7 +126,8 @@ export default function GuestSpeakerDashboard() {
                         {log.name && <p>Name: {log.name}</p>}
                         {log.email && <p>Email: {log.email}</p>}
                         {log.reason && <p>Reason: {log.reason}</p>}
-                        <p>IP: {log.ipAddress}</p>
+                        {/* Rows written before 2026-12-09 only; new rows hold no IP address. */}
+                        {log.ipAddress && <p>IP: {log.ipAddress}</p>}
                       </div>
                     </div>
                   </div>

@@ -57,7 +57,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ proje
           portalUrl,
           project.accessCode || undefined
         ).catch(() => {})
-        trackProposalShared(params.projectId, project.clientEmail, portalUrl).catch(() => {})
+        trackProposalShared(params.projectId, portalUrl).catch(() => {})
       }
     }
 

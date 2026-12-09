@@ -213,7 +213,8 @@ export default function ContactDashboard() {
                         {log.email && <p>Email: {log.email}</p>}
                         {log.serviceType && <p>Service: {log.serviceType}</p>}
                         {log.reason && <p>Reason: {log.reason}</p>}
-                        <p>IP: {log.ipAddress}</p>
+                        {/* Rows written before 2026-12-09 only; new rows hold no IP address. */}
+                        {log.ipAddress && <p>IP: {log.ipAddress}</p>}
                       </div>
                     </div>
                   </div>

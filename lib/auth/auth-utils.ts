@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
@@ -27,7 +26,7 @@ const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 // 7 days in seconds
 export async function hashPassword(password: string): Promise<string> {
   const saltRounds = 12
   await Logger.debug(LogContext.AUTH, 'Hashing password', {
-    metadata: { saltRounds, passwordLength: password.length }
+    metadata: { saltRounds }
   })
   return await bcrypt.hash(password, saltRounds)
 }
@@ -39,9 +38,7 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   try {
     await Logger.debug(LogContext.AUTH, 'Verifying password', {
       metadata: { 
-        passwordLength: password.length, 
-        hashLength: hash.length,
-        hashPrefix: hash.substring(0, 10) + '...'
+        hashLength: hash.length
       }
     })
     
@@ -79,7 +76,6 @@ export function generateToken(user: AuthUser): string {
   Logger.debug(LogContext.AUTH, 'Generating JWT token', {
     userId: user.id,
     metadata: { 
-      userEmail: user.email, 
       userRole: user.role,
       expiresAt: new Date(payload.expiresAt).toISOString()
     }
@@ -119,7 +115,6 @@ export function verifyToken(token: string): SessionData | null {
         metadata: { 
           expiresAt: new Date(decoded.expiresAt).toISOString(),
           currentTime: new Date().toISOString(),
-          userEmail: decoded.email
         }
       })
       return null
@@ -128,7 +123,6 @@ export function verifyToken(token: string): SessionData | null {
     Logger.debug(LogContext.AUTH, 'JWT token verified successfully', {
       userId: decoded.userId,
       metadata: { 
-        userEmail: decoded.email,
         userRole: decoded.role,
         loginTime: new Date(decoded.loginTime).toISOString()
       }
@@ -155,11 +149,10 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
   
   try {
     await Logger.debug(LogContext.AUTH, 'Getting current user from request', {
-      request,
       requestId,
       metadata: { 
         cookieNames: request.cookies.getAll().map(c => c.name),
-        url: request.url,
+        path: request.nextUrl.pathname,
         method: request.method
       }
     })
@@ -168,7 +161,6 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     
     if (!token) {
       await Logger.debug(LogContext.AUTH, 'No auth token found in cookies', {
-        request,
         requestId,
         metadata: { 
           cookieName: COOKIE_NAME,
@@ -179,7 +171,6 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     }
 
     await Logger.debug(LogContext.AUTH, 'Auth token found, verifying', {
-      request,
       requestId,
       metadata: { 
         tokenLength: token.length,
@@ -190,7 +181,6 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     const sessionData = verifyToken(token)
     if (!sessionData) {
       await Logger.warning(LogContext.AUTH, 'Invalid or expired token', {
-        request,
         requestId,
         metadata: { 
           tokenLength: token.length,
@@ -201,11 +191,9 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     }
 
     await Logger.debug(LogContext.AUTH, 'Token verified, checking user in database', {
-      request,
       requestId,
       userId: sessionData.userId,
       metadata: { 
-        userEmail: sessionData.email,
         userRole: sessionData.role
       }
     })
@@ -219,7 +207,6 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
       userObjectId = new ObjectId(sessionData.userId)
     } catch (error) {
       await Logger.error(LogContext.AUTH, 'Invalid user ID format in token', {
-        request,
         requestId,
         metadata: { 
           userId: sessionData.userId,
@@ -236,11 +223,9 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
 
     if (!user) {
       await Logger.warning(LogContext.AUTH, 'User not found or inactive in database', {
-        request,
         requestId,
         userId: sessionData.userId,
         metadata: { 
-          userEmail: sessionData.email,
           reason: 'user_not_found_or_inactive'
         }
       })
@@ -248,13 +233,10 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     }
 
     await Logger.info(LogContext.AUTH, 'User successfully authenticated', {
-      request,
       requestId,
       userId: user._id!.toString(),
       metadata: { 
-        userEmail: user.email,
         userRole: user.role,
-        userName: user.name,
         lastLoginAt: user.lastLoginAt?.toISOString()
       }
     })
@@ -267,7 +249,6 @@ export async function getCurrentUser(request: NextRequest): Promise<AuthUser | n
     }
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'Error getting current user', {
-      request,
       requestId,
       metadata: { 
         error: error instanceof Error ? error.message : String(error),
@@ -288,18 +269,15 @@ export async function isAuthenticated(request: NextRequest): Promise<boolean> {
     const authenticated = user !== null
     
     await Logger.debug(LogContext.AUTH, 'Authentication check result', {
-      request,
       userId: user?.id,
       metadata: { 
         authenticated,
-        userEmail: user?.email
       }
     })
     
     return authenticated
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'Error checking authentication', {
-      request,
       metadata: { 
         error: error instanceof Error ? error.message : String(error)
       }
@@ -317,11 +295,9 @@ export async function isAdmin(request: NextRequest): Promise<boolean> {
     const isAdminUser = user !== null && user.role === 'admin'
     
     await Logger.debug(LogContext.AUTH, 'Admin check result', {
-      request,
       userId: user?.id,
       metadata: { 
         isAdmin: isAdminUser,
-        userEmail: user?.email,
         userRole: user?.role
       }
     })
@@ -329,7 +305,6 @@ export async function isAdmin(request: NextRequest): Promise<boolean> {
     return isAdminUser
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'Error checking admin status', {
-      request,
       metadata: { 
         error: error instanceof Error ? error.message : String(error)
       }
@@ -374,14 +349,7 @@ export async function authenticateUser(email: string, password: string, request?
   const requestId = Math.random().toString(36).substring(2, 15)
   
   try {
-    await Logger.info(LogContext.AUTH, 'User authentication attempt', {
-      request,
-      requestId,
-      metadata: { 
-        email: email.toLowerCase(),
-        passwordLength: password.length
-      }
-    })
+    await Logger.info(LogContext.AUTH, 'User authentication attempt', { requestId })
 
     const client = await clientPromise
     const db = client.db('bam_portfolio')
@@ -393,10 +361,8 @@ export async function authenticateUser(email: string, password: string, request?
 
     if (!user) {
       await Logger.warning(LogContext.AUTH, 'Authentication failed: User not found', {
-        request,
         requestId,
         metadata: { 
-          email: email.toLowerCase(),
           reason: 'user_not_found'
         }
       })
@@ -404,9 +370,7 @@ export async function authenticateUser(email: string, password: string, request?
       // Log failed authentication
       if (request) {
         await logAuthEvent({
-          request,
           event: AuthEventType.LOGIN_FAILURE,
-          email: email.toLowerCase(),
           status: 'failure',
           reason: 'user_not_found',
           metadata: { requestId }
@@ -417,11 +381,9 @@ export async function authenticateUser(email: string, password: string, request?
     }
 
     await Logger.debug(LogContext.AUTH, 'User found, verifying password', {
-      request,
       requestId,
       userId: user._id!.toString(),
       metadata: { 
-        userEmail: user.email,
         userRole: user.role,
         userCreatedAt: user.createdAt?.toISOString()
       }
@@ -430,11 +392,9 @@ export async function authenticateUser(email: string, password: string, request?
     const isValidPassword = await verifyPassword(password, user.passwordHash)
     if (!isValidPassword) {
       await Logger.warning(LogContext.AUTH, 'Authentication failed: Invalid password', {
-        request,
         requestId,
         userId: user._id!.toString(),
         metadata: { 
-          userEmail: user.email,
           reason: 'invalid_password'
         }
       })
@@ -442,10 +402,8 @@ export async function authenticateUser(email: string, password: string, request?
       // Log failed authentication
       if (request) {
         await logAuthEvent({
-          request,
           event: AuthEventType.LOGIN_FAILURE,
           userId: user._id!.toString(),
-          email: user.email,
           status: 'failure',
           reason: 'invalid_password',
           metadata: { requestId }
@@ -462,23 +420,18 @@ export async function authenticateUser(email: string, password: string, request?
     )
 
     await Logger.info(LogContext.AUTH, 'User authentication successful', {
-      request,
       requestId,
       userId: user._id!.toString(),
       metadata: { 
-        userEmail: user.email,
         userRole: user.role,
-        userName: user.name
       }
     })
 
     // Log successful authentication
     if (request) {
       await logAuthEvent({
-        request,
         event: AuthEventType.LOGIN,
         userId: user._id!.toString(),
-        email: user.email,
         status: 'success',
         metadata: { requestId }
       })
@@ -492,10 +445,8 @@ export async function authenticateUser(email: string, password: string, request?
     }
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'Error authenticating user', {
-      request,
       requestId,
       metadata: { 
-        email: email.toLowerCase(),
         error: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
         errorType: error?.constructor?.name
@@ -505,9 +456,7 @@ export async function authenticateUser(email: string, password: string, request?
     // Log failed authentication due to system error
     if (request) {
       await logAuthEvent({
-        request,
         event: AuthEventType.LOGIN_FAILURE,
-        email: email.toLowerCase(),
         status: 'failure',
         reason: 'system_error',
         metadata: { 
@@ -526,13 +475,7 @@ export async function authenticateUser(email: string, password: string, request?
  */
 export async function createAdminUser(email: string, password: string, name: string): Promise<User | null> {
   try {
-    await Logger.info(LogContext.AUTH, 'Creating admin user', {
-      metadata: { 
-        email: email.toLowerCase(),
-        name,
-        passwordLength: password.length
-      }
-    })
+    await Logger.info(LogContext.AUTH, 'Creating admin user')
 
     const client = await clientPromise
     const db = client.db('bam_portfolio')
@@ -542,7 +485,6 @@ export async function createAdminUser(email: string, password: string, name: str
     if (existingUser) {
       await Logger.warning(LogContext.AUTH, 'Admin user creation failed: User already exists', {
         metadata: { 
-          email: email.toLowerCase(),
           existingUserId: existingUser._id?.toString()
         }
       })
@@ -565,8 +507,6 @@ export async function createAdminUser(email: string, password: string, name: str
     await Logger.info(LogContext.AUTH, 'Admin user created successfully', {
       userId: result.insertedId.toString(),
       metadata: { 
-        userEmail: user.email,
-        userName: user.name,
         userRole: user.role
       }
     })
@@ -578,7 +518,6 @@ export async function createAdminUser(email: string, password: string, name: str
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'Error creating admin user', {
       metadata: { 
-        email: email.toLowerCase(),
         error: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined
       }
@@ -596,9 +535,8 @@ export function withAuth(handler: (request: NextRequest, user: AuthUser) => Prom
     
     if (!user) {
       await Logger.warning(LogContext.AUTH, 'Route access denied: User not authenticated', {
-        request,
         metadata: { 
-          url: request.url,
+          path: request.nextUrl.pathname,
           method: request.method
         }
       })
@@ -610,12 +548,10 @@ export function withAuth(handler: (request: NextRequest, user: AuthUser) => Prom
     }
 
     await Logger.debug(LogContext.AUTH, 'Route access granted: User authenticated', {
-      request,
       userId: user.id,
       metadata: { 
-        userEmail: user.email,
         userRole: user.role,
-        url: request.url
+        path: request.nextUrl.pathname
       }
     })
 
@@ -630,12 +566,10 @@ export function withAdminAuth(handler: (request: NextRequest, user: AuthUser) =>
   return withAuth(async (request, user) => {
     if (user.role !== 'admin') {
       await Logger.warning(LogContext.AUTH, 'Admin route access denied: Insufficient permissions', {
-        request,
         userId: user.id,
         metadata: { 
-          userEmail: user.email,
           userRole: user.role,
-          url: request.url,
+          path: request.nextUrl.pathname,
           requiredRole: 'admin'
         }
       })
@@ -647,12 +581,10 @@ export function withAdminAuth(handler: (request: NextRequest, user: AuthUser) =>
     }
 
     await Logger.debug(LogContext.AUTH, 'Admin route access granted', {
-      request,
       userId: user.id,
       metadata: { 
-        userEmail: user.email,
         userRole: user.role,
-        url: request.url
+        path: request.nextUrl.pathname
       }
     })
 

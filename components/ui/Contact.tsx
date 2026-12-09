@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 import { ContactFormData, ContactFormResponse } from '../../types/contact'
+import { isInboxEmail } from '@/lib/forms/inboxFields'
+import { CONTACT_SERVICE_TYPES } from '@/lib/forms/contactServiceTypes'
 
 // Client-side logger for contact form
 enum ContactLogContext {
@@ -62,11 +64,9 @@ function ContactInner() {
     };
   }, []);
 
-  // Client-side email validation
-  const isValidEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    return emailRegex.test(email)
-  }
+  // The same email check as the server and the WitUS Inbox (lib/forms/inboxFields.ts), so the
+  // form never accepts an address the server then refuses.
+  const isValidEmail = (email: string): boolean => isInboxEmail(email)
 
   // Client-side validation
   const validateField = (name: string, value: string): string | undefined => {
@@ -432,14 +432,9 @@ function ContactInner() {
                     }`}
                     required
                   >
-                    <option value="Developer Relations">Developer Relations</option>
-                    <option value="Voiceover Services">Voiceover Services</option>
-                    <option value="AI Consulting">AI Consulting</option>
-                    <option value="Business Consulting">Business Consulting</option>
-                    <option value="Sports Photography">Sports Photography</option>
-                    <option value="Photography">Photography</option>
-                    <option value="Content Creation">Content Creation</option>
-                    <option value="Combination Project">Combination Project</option>
+                    {CONTACT_SERVICE_TYPES.map((serviceType) => (
+                      <option key={serviceType} value={serviceType}>{serviceType}</option>
+                    ))}
                   </select>
                   {errors.serviceType && (
                     <p id="error-serviceType" role="alert" className="text-red-600 text-sm mt-1">{errors.serviceType}</p>

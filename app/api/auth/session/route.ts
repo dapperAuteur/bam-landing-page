@@ -10,10 +10,9 @@ export async function GET(request: NextRequest) {
   try {
     // Log the session check attempt
     await Logger.info(LogContext.AUTH, 'NextAuth session check initiated', {
-      request,
       requestId,
       metadata: {
-        url: request.nextUrl.href,
+        path: request.nextUrl.pathname,
         cookies: request.cookies.getAll().map(cookie => cookie.name),
         hasNextAuthToken: !!request.cookies.get('next-auth.session-token')
       }
@@ -24,7 +23,6 @@ export async function GET(request: NextRequest) {
     
     if (!session) {
       await Logger.warning(LogContext.AUTH, 'NextAuth session not found', {
-        request,
         requestId,
         metadata: {
           reason: 'no_valid_session',
@@ -41,10 +39,8 @@ export async function GET(request: NextRequest) {
 
     // Success! Log the successful session check
     await Logger.info(LogContext.AUTH, 'NextAuth session found', {
-      request,
       requestId,
       metadata: {
-        userEmail: session.user?.email,
         userId: session.user?.id || 'unknown',
         sessionExpires: session.expires
       }
@@ -62,7 +58,6 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     await Logger.error(LogContext.AUTH, 'NextAuth session check error', {
-      request,
       requestId,
       metadata: {
         error: error instanceof Error ? error.message : String(error),

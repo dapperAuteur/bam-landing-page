@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     // Track analytics (non-blocking)
-    trackPortalView(params.projectId, project.clientEmail || '', request).catch(() => {})
+    trackPortalView(params.projectId).catch(() => {})
 
     const { accessCode: _, _id, ...safeProject } = project
 

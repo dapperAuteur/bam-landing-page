@@ -1,11 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest } from "next/server";
 import clientPromise from "./../db/mongodb";
-import { getClientIp } from "@/lib/utils/client";
 import { ContactFormData } from "./../../types/contact";
-
-// Since you already have a logger.ts file, we'll create a simplified version
-// You can integrate this with your existing Logger class later
+import { checkSubmissionRateLimit, type FormRateLimitResult } from "@/lib/inbox/formRateLimit";
 
 export enum ContactEventType {
   FORM_SUBMISSION = "contact_form_submission",
@@ -17,19 +13,26 @@ export enum ContactEventType {
 }
 
 export interface SanitizedContactFormData {
+  /** Rows written before 2026-12-09 only. */
   name?: string;
+  /** Rows written before 2026-12-09 only. */
   email?: string;
   serviceType?: string;
   projectDetailsLength?: number;
 }
 
+/**
+ * One row in `contact_logs`. Since 2026-12-09 a row holds the event, its outcome and
+ * non-personal details only. Rows written before then also hold the visitor's email, name,
+ * IP address and user agent; the optional fields below describe those rows.
+ */
 export interface ContactLog {
   _id?: string;
   event: ContactEventType;
   email?: string;
   serviceType?: string;
-  ipAddress: string;
-  userAgent: string;
+  ipAddress?: string;
+  userAgent?: string;
   status: "success" | "failure" | "spam";
   reason?: string;
   formData?: SanitizedContactFormData;
@@ -37,10 +40,9 @@ export interface ContactLog {
   timestamp: Date;
 }
 
-/**
- * Simple logging function that logs to console and MongoDB
- * You can integrate this with your existing Logger class
- */
+/** Where the contact form's accepted submissions live; the limiter and spam check count them. */
+const CONTACT_SUBMISSIONS = { collection: "contact_submissions", emailField: "email" };
+
 async function logToMongoDB(logEntry: ContactLog): Promise<string> {
   try {
     const client = await clientPromise;
@@ -49,112 +51,97 @@ async function logToMongoDB(logEntry: ContactLog): Promise<string> {
     const result = await contactLogsCollection.insertOne(logEntry);
     return result.insertedId.toString();
   } catch (error) {
-    console.error("Failed to log to MongoDB:", error);
+    console.error("Failed to log contact event:", error instanceof Error ? error.name : "UnknownError");
     return "logging-failed";
   }
 }
 
 /**
- * Log a contact form event to the database
+ * Log a contact form event to `contact_logs` (and the console).
+ *
+ * Identifiers only: the event, its status and reason, the service type, the length of the
+ * project details, and metadata such as the submission id. No email, name, message, IP
+ * address or user agent (shared rule: log form_type, submission_id, http_status, never
+ * personal data). Until 2026-12-09 every row held the visitor's email, name, IP address and
+ * user agent, because the rate limiter counted this collection.
  */
 export async function logContactEvent({
-  request,
   event,
-  email = undefined,
   serviceType = undefined,
   status,
   reason = undefined,
-  formData = undefined,
+  projectDetailsLength = undefined,
   metadata = {},
 }: {
-  request: NextRequest;
   event: ContactEventType;
-  email?: string;
   serviceType?: string;
   status: "success" | "failure" | "spam";
   reason?: string;
-  formData?: Partial<ContactFormData>;
+  projectDetailsLength?: number;
   metadata?: Record<string, any>;
 }): Promise<string> {
   try {
     const message = `Contact event: ${event}, status: ${status}${reason ? `, reason: ${reason}` : ''}`;
-    
-    // Log to console for now - you can integrate with your Logger class
-    console.log(`[CONTACT] ${message}`, {
-      email,
-      serviceType,
-      reason,
-      event,
-      status,
-      metadata
-    });
+    console.log(`[CONTACT] ${message}`, { serviceType, metadata });
 
-    // Store in contact-specific collection
-    const ipAddress = getClientIp(request);
-    const userAgent = request.headers.get("user-agent") || "unknown";
-    
     const logEntry: ContactLog = {
       event,
-      email,
       serviceType,
-      ipAddress,
-      userAgent,
       status,
       reason,
-      formData: formData ? {
-        name: formData.name,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        // Don't store full project details for privacy
-        projectDetailsLength: formData.projectDetails?.length
-      } : undefined,
+      formData:
+        serviceType !== undefined || projectDetailsLength !== undefined
+          ? { serviceType, projectDetailsLength }
+          : undefined,
       metadata,
       timestamp: new Date(),
     };
-    
+
     return await logToMongoDB(logEntry);
   } catch (error) {
-    console.error("Failed to log contact event:", error);
+    console.error("Failed to log contact event:", error instanceof Error ? error.name : "UnknownError");
     return "logging-failed";
   }
 }
 
 /**
- * Check for spam patterns in contact form submissions
+ * Check for spam patterns in contact form submissions. The volume and duplicate checks count
+ * the accepted submissions in `contact_submissions` (which keep the IP address and email the
+ * limiter needs), not the log.
  */
 export async function checkForSpam(
-  formData: ContactFormData,
+  formData: Pick<ContactFormData, "name" | "email" | "projectDetails">,
   ipAddress: string
 ): Promise<{ isSpam: boolean; reason?: string; confidence: number }> {
   try {
     const client = await clientPromise;
     const db = client.db('bam_portfolio');
-    const contactLogsCollection = db.collection<ContactLog>("contact_logs");
-    
+    const submissions = db.collection(CONTACT_SUBMISSIONS.collection);
+
     // Look back 24 hours
     const lookbackTime = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    
+
     let spamScore = 0;
     const reasons: string[] = [];
 
     // Check submission frequency from same IP
-    const submissionsFromIp = await contactLogsCollection.countDocuments({
+    const submissionsFromIp = await submissions.countDocuments({
       ipAddress,
-      timestamp: { $gte: lookbackTime },
+      submittedAt: { $gte: lookbackTime },
     });
-    
+
     if (submissionsFromIp >= 5) {
       spamScore += 0.4;
       reasons.push(`${submissionsFromIp} submissions from same IP in 24h`);
     }
 
-    // Check for duplicate content
-    const duplicateContent = await contactLogsCollection.countDocuments({
-      "formData.projectDetailsLength": formData.projectDetails.length,
+    // Check for the same message from the same address
+    const duplicateContent = await submissions.countDocuments({
       email: formData.email,
-      timestamp: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, // 7 days
+      projectDetails: formData.projectDetails,
+      submittedAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, // 7 days
     });
-    
+
     if (duplicateContent >= 2) {
       spamScore += 0.3;
       reasons.push("Duplicate content detected");
@@ -170,7 +157,7 @@ export async function checkForSpam(
 
     const textToCheck = `${formData.name} ${formData.projectDetails}`.toLowerCase();
     const patternMatches = suspiciousPatterns.filter(pattern => pattern.test(textToCheck));
-    
+
     if (patternMatches.length >= 2) {
       spamScore += 0.3;
       reasons.push("Multiple suspicious patterns detected");
@@ -179,7 +166,7 @@ export async function checkForSpam(
     // Check email domain reputation (basic check)
     const emailDomain = formData.email.split('@')[1]?.toLowerCase();
     const suspiciousDomains = ['tempmail', 'guerrillamail', '10minutemail', 'throwaway'];
-    
+
     if (suspiciousDomains.some(domain => emailDomain?.includes(domain))) {
       spamScore += 0.4;
       reasons.push("Temporary email domain detected");
@@ -197,84 +184,17 @@ export async function checkForSpam(
       confidence: Math.min(spamScore, 1.0)
     };
   } catch (error) {
-    console.error("Failed to check for spam:", error);
+    console.error("Failed to check for spam:", error instanceof Error ? error.name : "UnknownError");
     return { isSpam: false, confidence: 0 };
   }
 }
 
 /**
- * Check rate limiting for contact form submissions
+ * Rate limit contact form submissions: 3 per hour and 10 per day per IP address, 5 per day per
+ * email, counted in `contact_submissions` by the shared limiter. Fails open.
  */
-export async function checkRateLimit(
-  ipAddress: string,
-  email?: string
-): Promise<{ isLimited: boolean; reason?: string; nextAllowedTime?: Date }> {
-  try {
-    const client = await clientPromise;
-    const db = client.db('bam_portfolio');
-    const contactLogsCollection = db.collection<ContactLog>("contact_logs");
-    
-    // Rate limits
-    const hourLimit = 3; // 3 per hour per IP
-    const dayLimit = 10; // 10 per day per IP
-    const emailDayLimit = 5; // 5 per day per email
-    
-    const now = new Date();
-    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    
-    // Check hourly limit by IP
-    const hourlySubmissions = await contactLogsCollection.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneHourAgo },
-      status: { $ne: "spam" } // Don't count spam in rate limits
-    });
-    
-    if (hourlySubmissions >= hourLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded hourly limit of ${hourLimit} submissions`,
-        nextAllowedTime: new Date(oneHourAgo.getTime() + 60 * 60 * 1000)
-      };
-    }
-
-    // Check daily limit by IP
-    const dailySubmissions = await contactLogsCollection.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneDayAgo },
-      status: { $ne: "spam" }
-    });
-    
-    if (dailySubmissions >= dayLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded daily limit of ${dayLimit} submissions`,
-        nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000)
-      };
-    }
-
-    // Check daily limit by email
-    if (email) {
-      const emailDailySubmissions = await contactLogsCollection.countDocuments({
-        email,
-        timestamp: { $gte: oneDayAgo },
-        status: { $ne: "spam" }
-      });
-      
-      if (emailDailySubmissions >= emailDayLimit) {
-        return {
-          isLimited: true,
-          reason: `Exceeded daily limit of ${emailDayLimit} submissions per email`,
-          nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000)
-        };
-      }
-    }
-
-    return { isLimited: false };
-  } catch (error) {
-    console.error("Failed to check rate limit:", error);
-    return { isLimited: false };
-  }
+export async function checkRateLimit(ipAddress: string, email?: string): Promise<FormRateLimitResult> {
+  return checkSubmissionRateLimit(CONTACT_SUBMISSIONS, ipAddress, email);
 }
 
 /**

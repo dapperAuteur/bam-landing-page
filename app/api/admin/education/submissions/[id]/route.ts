@@ -31,7 +31,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       return NextResponse.json({ error: 'Invalid submission ID' }, { status: 400 })
     }
 
-    await Logger.info(LogContext.SYSTEM, `Admin get education submission: ${id}`, { request })
+    await Logger.info(LogContext.SYSTEM, `Admin get education submission: ${id}`)
 
     const db = await connectToDatabase()
     const educationCollection = db.collection('education_submissions')
@@ -49,7 +49,6 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
   } catch (error) {
     await Logger.error(LogContext.SYSTEM, 'Admin get education submission error', {
-      request,
       metadata: { error: String(error), id: params.id }
     })
 
@@ -86,8 +85,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
 
     await Logger.info(LogContext.SYSTEM, `Admin update education submission: ${id}`, {
-      request,
-      metadata: { status, notes }
+      metadata: { status }
     })
 
     const db = await connectToDatabase()
@@ -129,7 +127,6 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
   } catch (error) {
     await Logger.error(LogContext.SYSTEM, 'Admin update education submission error', {
-      request,
       metadata: { error: String(error), id: params.id }
     })
 
@@ -153,7 +150,7 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
       return NextResponse.json({ error: 'Invalid submission ID' }, { status: 400 })
     }
 
-    await Logger.info(LogContext.SYSTEM, `Admin delete education submission: ${id}`, { request })
+    await Logger.info(LogContext.SYSTEM, `Admin delete education submission: ${id}`)
 
     const db = await connectToDatabase()
     const educationCollection = db.collection('education_submissions')
@@ -171,7 +168,6 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
 
   } catch (error) {
     await Logger.error(LogContext.SYSTEM, 'Admin delete education submission error', {
-      request,
       metadata: { error: String(error), id: params.id }
     })
 

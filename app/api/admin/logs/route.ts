@@ -26,8 +26,8 @@ interface ContactLog {
   event: string
   email?: string
   serviceType?: string
-  ipAddress: string
-  userAgent: string
+  ipAddress?: string
+  userAgent?: string
   status: "success" | "failure" | "spam"
   reason?: string
   formData?: any

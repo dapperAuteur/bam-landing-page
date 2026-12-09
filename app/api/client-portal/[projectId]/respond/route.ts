@@ -48,7 +48,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     )
 
     // Track analytics and send email notification (non-blocking)
-    trackProposalResponse(params.projectId, status, changedBy, note).catch(() => {})
+    // The decision only: the client's email and note stay on the project's status history.
+    trackProposalResponse(params.projectId, status).catch(() => {})
     sendApprovalNotificationEmail(
       project.projectName,
       project.clientName,

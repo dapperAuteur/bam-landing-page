@@ -1,7 +1,7 @@
 // src/lib/logging/app-logger.ts
-import { NextRequest } from "next/server";
 import clientPromise from "../db/mongodb";
-import { getClientIp } from "@/lib/utils/client";
+import { maskEmails, redactLogMetadata } from "./redact";
+import { splitLogOptions } from "./logger";
 
 export enum LogLevel {
   DEBUG = "debug",
@@ -26,8 +26,6 @@ export interface BaseLogEntry {
   userId?: string;
   requestId?: string;
   metadata?: Record<string, any>;
-  ipAddress?: string;
-  userAgent?: string;
 }
 
 export class Logger {
@@ -41,13 +39,14 @@ export class Logger {
     return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
   }
 
+  // Takes no `request`: until 2026-12-09 it stored the visitor's IP address and user agent
+  // on every row that passed one (see lib/logging/redact.ts).
   static async log({
     context,
     level,
     message,
     userId = undefined,
     requestId = undefined,
-    request = undefined,
     metadata = {}
   }: {
     context: LogContext;
@@ -55,7 +54,6 @@ export class Logger {
     message: string;
     userId?: string;
     requestId?: string;
-    request?: NextRequest;
     metadata?: Record<string, any>;
   }): Promise<string | null> {
     if (!this.shouldLog(level)) {
@@ -66,33 +64,24 @@ export class Logger {
       requestId = this.generateRequestId();
     }
 
-    let ipAddress: string | undefined;
-    let userAgent: string | undefined;
-    
-    if (request) {
-      ipAddress = getClientIp(request);
-      userAgent = request.headers.get("user-agent") || "unknown";
-      metadata.ipAddress = ipAddress;
-      metadata.userAgent = userAgent;
-    }
-
     try {
       metadata = JSON.parse(JSON.stringify(metadata));
     } catch (e) {
-      console.error("Failed to sanitize metadata:", e);
+      console.error("Failed to sanitize log metadata:", e instanceof Error ? e.name : "UnknownError");
       metadata = { sanitizationError: "Failed to serialize metadata" };
     }
+
+    // No personal data in any row, whatever the call site passed.
+    metadata = redactLogMetadata(metadata);
 
     const logEntry: BaseLogEntry = {
       context,
       level,
-      message,
+      message: maskEmails(message),
       timestamp: new Date(),
       userId,
       requestId,
-      metadata,
-      ipAddress,
-      userAgent
+      metadata
     };
 
     if (this.config.logToConsole) {
@@ -140,7 +129,7 @@ export class Logger {
       const result = await db.collection("system_logs").insertOne(logEntry);
       return result.insertedId.toString();
     } catch (error) {
-      console.error("Failed to log to database:", error);
+      console.error("Failed to log to database:", error instanceof Error ? error.name : "UnknownError");
       console.error("Original log entry:", logEntry);
       return "logging-failed";
     }
@@ -148,56 +137,44 @@ export class Logger {
 
   // Convenience methods
   static async debug(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.DEBUG, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.DEBUG, message, ...splitLogOptions(options) });
   }
 
   static async info(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.INFO, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.INFO, message, ...splitLogOptions(options) });
   }
 
   static async warning(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.WARNING, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.WARNING, message, ...splitLogOptions(options) });
   }
 
   static async error(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.ERROR, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.ERROR, message, ...splitLogOptions(options) });
   }
 }
 
-// Gallery-specific logging helpers
+// Gallery-specific logging helpers. Identifiers only: no client email, and no `request`.
 export class GalleryLogger {
-  static async logGalleryAccess(galleryId: string, clientEmail: string, request?: NextRequest) {
+  static async logGalleryAccess(galleryId: string) {
     return Logger.info(LogContext.GALLERY, `Gallery accessed: ${galleryId}`, {
-      request,
-      metadata: { galleryId, clientEmail }
+      metadata: { galleryId }
     });
   }
 
-  static async logGalleryAuthentication(galleryId: string, success: boolean, request?: NextRequest) {
+  static async logGalleryAuthentication(galleryId: string, success: boolean) {
     return Logger.info(LogContext.AUTH, `Gallery authentication: ${success ? 'success' : 'failed'}`, {
-      request,
       metadata: { galleryId, success }
     });
   }
 
-  static async logPhotoDownload(galleryId: string, photoId: string, request?: NextRequest) {
+  static async logPhotoDownload(galleryId: string, photoId: string) {
     return Logger.info(LogContext.GALLERY, `Photo downloaded: ${photoId}`, {
-      request,
       metadata: { galleryId, photoId }
     });
   }
 
-  static async logGalleryError(galleryId: string, error: string, request?: NextRequest) {
+  static async logGalleryError(galleryId: string, error: string) {
     return Logger.error(LogContext.GALLERY, `Gallery error: ${error}`, {
-      request,
       metadata: { galleryId, error }
     });
   }

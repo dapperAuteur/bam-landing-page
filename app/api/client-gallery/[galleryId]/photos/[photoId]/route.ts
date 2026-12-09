@@ -52,9 +52,7 @@ export async function POST(
             decision: action === 'approve' ? 'approved' : 'rejected',
             reviewer: by ?? null,
           },
-        },
-        request
-      )
+        })
 
       return NextResponse.json({ success: true })
     }
@@ -100,9 +98,7 @@ export async function POST(
             comment: String(comment).slice(0, 2000),
             author: by ?? null,
           },
-        },
-        request
-      )
+        })
     }
 
     if (action === 'favorite') {
