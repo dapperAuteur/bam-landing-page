@@ -28,6 +28,7 @@ const COMPANY: NavItem[] = [
   { href: '/#services', label: 'Services' },
   { href: '/#about', label: 'About' },
   { href: '/#contact', label: 'Contact' },
+  { href: '/speaking', label: 'Speaking' },
 ]
 
 function NavDropdown({ label, items }: { label: string; items: NavItem[] }) {
