@@ -17,6 +17,7 @@ import {
   REQUEST_TYPE_OPTIONS,
   SETTING_OPTIONS,
   SPEAKING_RECAPTCHA_ACTION,
+  SPEAKING_REPLY_PROMISE,
   validateSpeakingRequest,
   type SpeakingFieldErrors,
 } from "@/lib/forms/speakingRequest";
@@ -659,7 +660,7 @@ export default function SpeakingRequestForm() {
           <a className="underline text-blue-700" href={`mailto:${CONTACT_EMAIL}`}>
             {CONTACT_EMAIL}
           </a>{" "}
-          and I&apos;ll get back to you within 24 hours during the work week.
+          and I&apos;ll get back to you {SPEAKING_REPLY_PROMISE}.
         </p>
       </div>
     );

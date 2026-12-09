@@ -16,6 +16,40 @@ export const SPEAKING_FORM_TYPE = "speaking-invite";
 /** The reCAPTCHA v3 action the client signs and the server expects. */
 export const SPEAKING_RECAPTCHA_ACTION = "speaking_submit";
 
+/**
+ * The Inbox priority for these submissions. "high" makes the WitUS Inbox send its SMS alert
+ * (witus-inbox app/api/ingest/route.ts texts BAM on every high-priority row), because an
+ * invitation often has a booking deadline. Hire and partner stay "normal".
+ */
+export const SPEAKING_INBOX_PRIORITY = "high" as const;
+
+/**
+ * How soon BAM replies to an invitation (BAM, 2026-12-08). One string, so the page, the
+ * form and the API's confirmation cannot promise different things. Hire and partner keep
+ * their own promise.
+ */
+export const SPEAKING_REPLY_PROMISE = "within two business days";
+
+/**
+ * The venues where BAM takes unpaid appearances, from the approved speaking rubric (witus
+ * plans/45-speaking-opportunity-rubric.md, Part B2 rule 3, which also requires no ticket
+ * price). Only this rule is public: the rubric's other unpaid rules and its fee table stay
+ * private, so do not add them here.
+ */
+export const UNPAID_VENUES = [
+  "schools",
+  "public libraries",
+  "museums",
+  "nonprofits",
+  "free community meetups",
+] as const;
+
+/** "a, b and c": the house style has no serial comma. */
+export function listInWords(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 export const REQUEST_TYPE_OPTIONS = [
   { value: "podcast", label: "Podcast" },
   { value: "youtube_video", label: "YouTube or video" },

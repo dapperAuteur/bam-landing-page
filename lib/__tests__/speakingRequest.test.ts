@@ -7,6 +7,10 @@ import {
   REQUEST_TYPE_OPTIONS,
   SETTING_OPTIONS,
   SPEAKING_FORM_TYPE,
+  SPEAKING_INBOX_PRIORITY,
+  SPEAKING_REPLY_PROMISE,
+  UNPAID_VENUES,
+  listInWords,
   optionLabel,
   validateSpeakingRequest,
   type SpeakingRequestBody,
@@ -246,5 +250,36 @@ describe("speaking request constants", () => {
     for (const option of all) {
       expect(option.label).not.toMatch(/[\u2013\u2014!]/);
     }
+  });
+
+  it("sends invitations to the Inbox at high priority, so they trigger its SMS alert", () => {
+    expect(SPEAKING_INBOX_PRIORITY).toBe("high");
+  });
+
+  it("promises a reply within two business days", () => {
+    expect(SPEAKING_REPLY_PROMISE).toBe("within two business days");
+  });
+
+  it("lists only the mission venues from the approved unpaid rule (rubric Part B2 rule 3)", () => {
+    expect([...UNPAID_VENUES]).toEqual([
+      "schools",
+      "public libraries",
+      "museums",
+      "nonprofits",
+      "free community meetups",
+    ]);
+    expect(listInWords(UNPAID_VENUES)).toBe(
+      "schools, public libraries, museums, nonprofits and free community meetups"
+    );
+    // No fee figures and none of the private rules (job search, reach, doors to paid work).
+    const published = listInWords(UNPAID_VENUES);
+    expect(published).not.toMatch(/\$|\d/);
+    expect(published).not.toMatch(/job|recording|reach|paid work|sponsor/i);
+  });
+
+  it("joins short lists in words", () => {
+    expect(listInWords([])).toBe("");
+    expect(listInWords(["schools"])).toBe("schools");
+    expect(listInWords(["schools", "museums"])).toBe("schools and museums");
   });
 });

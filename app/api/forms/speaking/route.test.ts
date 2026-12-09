@@ -115,6 +115,9 @@ describe("POST /api/forms/speaking", () => {
     const json = await response.json();
     expect(json.success).toBe(true);
     expect(json.message).not.toMatch(/[\u2013\u2014!]/);
+    // The confirmation makes the same promise as the page: two business days, not 24 hours.
+    expect(json.message).toContain("within two business days");
+    expect(json.message).not.toMatch(/24 hours/);
 
     expect(verifyRecaptcha).toHaveBeenCalledWith("test-token", "speaking_submit");
     expect(checkFormRateLimit).toHaveBeenCalledWith("203.0.113.7", "sam@example.com");
@@ -124,7 +127,8 @@ describe("POST /api/forms/speaking", () => {
     expect(submission.form_type).toBe("speaking-invite");
     expect(submission.submitter_email).toBe("sam@example.com");
     expect(submission.submitter_name).toBe("Sam Host");
-    expect(submission.priority).toBe("normal");
+    // High, so the Inbox sends its SMS alert. Hire and partner stay "normal".
+    expect(submission.priority).toBe("high");
     expect(submission.payload).toMatchObject({
       name: "Sam Host",
       email: "sam@example.com",
