@@ -153,9 +153,10 @@ export async function handleIntakeSubmission(
     recaptchaAction
   );
   if (!recaptcha.ok) {
+    // No `request` in any log here: the logger would add the visitor's IP address and user
+    // agent (shared rule: log identifiers such as form_type, never personal data).
     await Logger.warning(LogContext.SYSTEM, `${formType} form: reCAPTCHA rejected`, {
-      request,
-      metadata: { reason: recaptcha.reason, score: recaptcha.score },
+      metadata: { formType, reason: recaptcha.reason, score: recaptcha.score },
     });
     return NextResponse.json(
       { success: false, message: "Could not verify the request. Please reload and try again." },
@@ -172,8 +173,7 @@ export async function handleIntakeSubmission(
   const rateLimit = await checkFormRateLimit(ipAddress, fields.email);
   if (rateLimit.isLimited) {
     await Logger.warning(LogContext.SYSTEM, `${formType} form: rate limited`, {
-      request,
-      metadata: { reason: rateLimit.reason, nextAllowedTime: rateLimit.nextAllowedTime },
+      metadata: { formType, reason: rateLimit.reason, nextAllowedTime: rateLimit.nextAllowedTime },
     });
     return NextResponse.json(
       { success: false, message: "Too many submissions. Please try again later." },
@@ -216,9 +216,9 @@ export async function handleIntakeSubmission(
   } catch (error) {
     audit.inboxStatus = "error";
     audit.inboxError = error instanceof Error ? error.message : String(error);
+    // The Inbox answers a refusal with `{"ok":false}` only, so the message holds no payload.
     await Logger.error(LogContext.SYSTEM, `${formType} form: Inbox dispatch failed`, {
-      request,
-      metadata: { error: audit.inboxError },
+      metadata: { formType, error: audit.inboxError },
     });
   }
 
@@ -230,8 +230,7 @@ export async function handleIntakeSubmission(
     // The error name only: a driver error message can echo the document, which holds the
     // visitor's email and message.
     await Logger.error(LogContext.SYSTEM, `${formType} form: audit-log write failed`, {
-      request,
-      metadata: { error: error instanceof Error ? error.name : "UnknownError" },
+      metadata: { formType, error: error instanceof Error ? error.name : "UnknownError" },
     });
   }
 

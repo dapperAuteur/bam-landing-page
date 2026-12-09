@@ -213,7 +213,7 @@ The NextAuth middleware does not touch this route: its matcher is `/admin/:path*
 | `/galleries` | Public marketing galleries |
 | `/client-gallery/[galleryId]` | Client gallery viewer (access-code gated) |
 | `/portal/[projectId]` | Client project portal |
-| `/intake` · `/hire` · `/partner` | Client intake forms. They forward to the WitUS Inbox at priority `normal`. Email is checked with the Inbox's own pattern (`lib/forms/inboxFields.ts`, shared with `/speaking`); hire and partner validate, rate limit and send the same cleaned values, and log no personal data |
+| `/intake` · `/hire` · `/partner` | Client intake forms. They forward to the WitUS Inbox at priority `normal`. Email is checked with the Inbox's own pattern (`lib/forms/inboxFields.ts`, shared with `/speaking`); all three validate, rate limit and send the same cleaned values, and their logs carry no personal data (no email, name or message, and no IP address or user agent) |
 | `/speaking` | Invite BAM to a show or event (podcast, stream, YouTube, conference, meetup, school, museum). Posts to `/api/forms/speaking`, which forwards to the WitUS Inbox as form type `speaking-invite` at priority `high`, so the Inbox sends its SMS alert (hire and partner stay `normal`). The page promises a reply within two business days and names the venues for unpaid appearances (`lib/forms/speakingRequest.ts`) |
 | `/admin/*` | Admin dashboard (protected): `blog/posts`, `photos`, `galleries`, `approvals`, `projects`, `contact`, `logs` |
 | `/login` | Login page: email + password, plus "Sign in with WitUS" when ecosystem SSO is configured |
