@@ -1,316 +1,237 @@
 // app/api/contact/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import { MongoClient, Db } from 'mongodb'
-import { ContactFormData, ContactFormResponse, ContactSubmission } from '../../../types/contact'
-import { 
-  logContactEvent, 
-  checkForSpam, 
-  checkRateLimit, 
-  ContactEventType 
+import clientPromise from '@/lib/db/mongodb'
+import { ContactFormResponse, ContactSubmission } from '../../../types/contact'
+import {
+  logContactEvent,
+  checkForSpam,
+  checkRateLimit,
+  ContactEventType
 } from '../../../lib/logging/contact-logger'
-import { Logger, LogContext, LogLevel } from './../../../lib/logging/logger'
-import { getClientIp } from '@/lib/utils/client'
+import { Logger, LogContext } from './../../../lib/logging/logger'
+import { getClientIp, isValidEmail } from '@/lib/utils/client'
+import { cleanText, normalizeEmail } from '@/lib/forms/inboxFields'
+import { isContactServiceType } from '@/lib/forms/contactServiceTypes'
 import { notifyInbox } from '@/lib/inbox/notifyInbox'
 import { verifyRecaptcha } from '@/lib/recaptcha/verify'
 
-// MongoDB connection
-let client: MongoClient
-let db: Db
+const FORM_TYPE = 'contact'
 
-async function connectToDatabase() {
-  if (!client) {
-    const uri = process.env.MONGODB_URI
-    if (!uri) {
-      throw new Error('MONGODB_URI environment variable is not set')
-    }
-    
-    client = new MongoClient(uri)
-    await client.connect()
-    db = client.db('bam_portfolio')
-  }
-  return db
+const LIMITS = {
+  name: { min: 2, max: 100 },
+  email: { max: 200 },
+  projectDetails: { min: 10, max: 2000 },
+} as const
+
+/**
+ * The values the server validates, rate limits, stores and sends to the Inbox: cleaned once
+ * with the shared helper (trimmed, `<` and `>` removed) and, for the email, lowercased. A
+ * field that is not a string becomes "", which validation then rejects.
+ */
+type ContactFields = {
+  name: string
+  email: string
+  serviceType: string
+  projectDetails: string
 }
 
-// Email validation function
-function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return emailRegex.test(email)
+function cleanFields(body: Record<string, unknown>): ContactFields {
+  return {
+    name: cleanText(body.name),
+    email: normalizeEmail(body.email),
+    serviceType: cleanText(body.serviceType),
+    projectDetails: cleanText(body.projectDetails),
+  }
 }
 
-// Form validation function
-function validateFormData(data: ContactFormData): { isValid: boolean; errors: any } {
-  const errors: any = {}
+/** Validate the cleaned values, so a name typed as "<<" cannot pass and reach the Inbox empty. */
+function validate(fields: ContactFields): Record<string, string> {
+  const errors: Record<string, string> = {}
 
-  // Name validation
-  if (!data.name || data.name.trim().length < 2) {
-    errors.name = 'Name must be at least 2 characters long'
-  }
-  if (data.name && data.name.trim().length > 100) {
-    errors.name = 'Name cannot exceed 100 characters'
-  }
+  if (fields.name.length < LIMITS.name.min) errors.name = 'Name must be at least 2 characters long'
+  else if (fields.name.length > LIMITS.name.max) errors.name = 'Name cannot exceed 100 characters'
 
-  // Email validation
-  if (!data.email || data.email.trim().length === 0) {
-    errors.email = 'Email is required'
-  } else if (!isValidEmail(data.email.trim())) {
-    errors.email = 'Please enter a valid email address'
-  }
+  if (!fields.email) errors.email = 'Email is required'
+  else if (fields.email.length > LIMITS.email.max) errors.email = 'Email is too long'
+  // The WitUS Inbox's own email check (lib/forms/inboxFields.ts), so nothing passes here and
+  // then gets the Inbox mirror refused.
+  else if (!isValidEmail(fields.email)) errors.email = 'Please enter a valid email address'
 
-  // Service type validation
-  const allowedServiceTypes = [
-    'Voiceover Services',
-    'AI Consulting', 
-    'Business Consulting',
-    'Sports Photography',
-    'Photography',
-    'Content Creation',
-    'Combination Project'
-  ]
-  if (!data.serviceType || !allowedServiceTypes.includes(data.serviceType)) {
-    errors.serviceType = 'Please select a valid service type'
-  }
+  if (!isContactServiceType(fields.serviceType)) errors.serviceType = 'Please select a valid service type'
 
-  // Project details validation
-  if (!data.projectDetails || data.projectDetails.trim().length < 10) {
+  if (fields.projectDetails.length < LIMITS.projectDetails.min) {
     errors.projectDetails = 'Project details must be at least 10 characters long'
-  }
-  if (data.projectDetails && data.projectDetails.trim().length > 2000) {
+  } else if (fields.projectDetails.length > LIMITS.projectDetails.max) {
     errors.projectDetails = 'Project details cannot exceed 2000 characters'
   }
 
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors
-  }
+  return errors
 }
 
-// Sanitize user input
-function sanitizeInput(input: string): string {
-  return input.trim().replace(/[<>]/g, '')
-}
+const SUCCESS_MESSAGE = "Thank you for your inquiry. I'll get back to you within 24 hours."
 
+/**
+ * POST /api/contact. MongoDB (`contact_submissions`) is the system of record; the WitUS Inbox
+ * gets a non-blocking mirror.
+ *
+ * No log line on this path, in `contact_logs`, `system_logs` or the console, carries the
+ * visitor's email, name, message, IP address or user agent. The IP address and user agent
+ * are kept on the submission row only, where the rate limiter counts them.
+ */
 export async function POST(request: NextRequest) {
   const startTime = Date.now()
   const ipAddress = getClientIp(request)
-  
+
+  let body: Record<string, unknown>
   try {
-    // Log the initial request
-    await Logger.info(LogContext.SYSTEM, "Contact form submission started", {
-      request,
-      metadata: { ipAddress }
+    const parsed: unknown = await request.json()
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
+    body = parsed as Record<string, unknown>
+  } catch {
+    await logContactEvent({
+      event: ContactEventType.FORM_FAILURE,
+      status: 'failure',
+      reason: 'Invalid request body',
     })
+    return NextResponse.json({
+      success: false,
+      message: 'Invalid request format. Please try again.'
+    } as ContactFormResponse, { status: 400 })
+  }
 
-    // Parse request body
-    let body;
-    try {
-      body = await request.json()
-    } catch (parseError) {
-      await logContactEvent({
-        request,
-        event: ContactEventType.FORM_FAILURE,
-        status: "failure",
-        reason: "Invalid JSON in request body",
-        metadata: { parseError: String(parseError) }
-      })
-
-      return NextResponse.json({
-        success: false,
-        message: 'Invalid request format. Please try again.'
-      } as ContactFormResponse, { status: 400 })
-    }
-    
-    // Extract and sanitize form data
-    const formData: ContactFormData = {
-      name: sanitizeInput(body.name || ''),
-      email: sanitizeInput(body.email || '').toLowerCase(),
-      serviceType: body.serviceType || '',
-      projectDetails: sanitizeInput(body.projectDetails || ''),
-      submittedAt: new Date(), // Initialize with a Date object
-      status: 'closed'
-    }
-
-    // reCAPTCHA v3, matching the hire/partner/intake forms. The README has
-    // advertised this on the contact form for a while; until now it was only
-    // rate-limited.
-    const recaptcha = await verifyRecaptcha(body.recaptchaToken, 'contact_submit')
+  try {
+    const recaptcha = await verifyRecaptcha(
+      typeof body.recaptchaToken === 'string' ? body.recaptchaToken : undefined,
+      'contact_submit'
+    )
     if (!recaptcha.ok) {
       await logContactEvent({
-        request,
         event: ContactEventType.FORM_FAILURE,
-        email: formData.email,
-        status: "failure",
+        status: 'failure',
         reason: `reCAPTCHA rejected: ${recaptcha.reason}`,
         metadata: { score: recaptcha.score }
       })
-
       return NextResponse.json({
         success: false,
         message: 'Could not verify the request. Please reload the page and try again.'
       } as ContactFormResponse, { status: 400 })
     }
 
-    // Check rate limiting first
-    const rateLimitCheck = await checkRateLimit(ipAddress, formData.email)
+    const fields = cleanFields(body)
+
+    // Counts the same cleaned address the submission row stores.
+    const rateLimitCheck = await checkRateLimit(ipAddress, fields.email)
     if (rateLimitCheck.isLimited) {
       await logContactEvent({
-        request,
         event: ContactEventType.RATE_LIMIT_EXCEEDED,
-        email: formData.email,
-        status: "failure",
+        status: 'failure',
         reason: rateLimitCheck.reason,
-        formData,
-        metadata: { 
+        metadata: {
           nextAllowedTime: rateLimitCheck.nextAllowedTime,
           durationMs: Date.now() - startTime
         }
       })
-
       return NextResponse.json({
         success: false,
         message: 'Too many submissions. Please try again later.'
       } as ContactFormResponse, { status: 429 })
     }
 
-    // Validate form data
-    const validation = validateFormData(formData)
-    if (!validation.isValid) {
+    const errors = validate(fields)
+    if (Object.keys(errors).length > 0) {
       await logContactEvent({
-        request,
         event: ContactEventType.FORM_VALIDATION_ERROR,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        status: "failure",
-        reason: "Form validation failed",
-        formData,
-        metadata: { 
-          validationErrors: validation.errors,
+        serviceType: fields.serviceType || undefined,
+        status: 'failure',
+        reason: 'Form validation failed',
+        // The names of the fields that failed, not their values.
+        metadata: {
+          invalidFields: Object.keys(errors),
           durationMs: Date.now() - startTime
         }
       })
-
       return NextResponse.json({
         success: false,
         message: 'Please check the form for errors and try again.',
-        errors: validation.errors
+        errors
       } as ContactFormResponse, { status: 400 })
     }
 
-    // Check for spam
-    const spamCheck = await checkForSpam(formData, ipAddress)
+    const spamCheck = await checkForSpam(fields, ipAddress)
     if (spamCheck.isSpam) {
       await logContactEvent({
-        request,
         event: ContactEventType.SPAM_DETECTED,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        status: "spam",
+        serviceType: fields.serviceType,
+        status: 'spam',
         reason: spamCheck.reason,
-        formData,
-        metadata: { 
+        projectDetailsLength: fields.projectDetails.length,
+        metadata: {
           spamConfidence: spamCheck.confidence,
           durationMs: Date.now() - startTime
         }
       })
-
-      // Return success to user (don't reveal spam detection)
-      return NextResponse.json({
-        success: true,
-        message: 'Thank you for your inquiry! I\'ll get back to you within 24 hours.'
-      } as ContactFormResponse)
+      // Answer as a success so the sender learns nothing about the spam check.
+      return NextResponse.json({ success: true, message: SUCCESS_MESSAGE } as ContactFormResponse)
     }
 
-    // Connect to database
-    const database = await connectToDatabase()
-    const collection = database.collection<ContactSubmission>('contact_submissions')
+    const client = await clientPromise
+    const collection = client.db('bam_portfolio').collection<ContactSubmission>('contact_submissions')
 
-    // Prepare submission data
+    // What passed validation is exactly what gets stored and sent.
     const submission: ContactSubmission = {
-      ...formData,
+      ...fields,
       submittedAt: new Date(),
+      status: 'closed',
       ipAddress,
       userAgent: request.headers.get('user-agent') || 'unknown'
     }
 
-    // Insert into database
     const result = await collection.insertOne(submission)
-
-    if (result.insertedId) {
-      // Log successful submission
-      await logContactEvent({
-        request,
-        event: ContactEventType.FORM_SUCCESS,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        status: "success",
-        formData,
-        metadata: { 
-          submissionId: result.insertedId.toString(),
-          durationMs: Date.now() - startTime,
-          projectDetailsLength: formData.projectDetails.length
-        }
-      })
-
-      await Logger.info(LogContext.SYSTEM, `New contact submission: ${result.insertedId}`, {
-        request,
-        metadata: {
-          email: formData.email,
-          serviceType: formData.serviceType,
-          submissionId: result.insertedId.toString()
-        }
-      })
-
-      // Mirror the submission into the WitUS Inbox. Non-blocking: MongoDB is
-      // the system of record here, so a failed dispatch is logged but does not
-      // affect the visitor's success response.
-      await notifyInbox({
-        form_type: 'contact',
-        submitter_email: formData.email,
-        submitter_name: formData.name,
-        priority: 'normal',
-        payload: {
-          name: formData.name,
-          email: formData.email,
-          service_type: formData.serviceType,
-          project_details: formData.projectDetails,
-        },
-      })
-
-      return NextResponse.json({
-        success: true,
-        message: 'Thank you for your inquiry! I\'ll get back to you within 24 hours.'
-      } as ContactFormResponse)
-    } else {
-      throw new Error('Failed to save submission to database')
-    }
-
-  } catch (error) {
-    // Log the error
-    await Logger.error(LogContext.SYSTEM, 'Contact form error', {
-      request,
-      metadata: { 
-        error: String(error),
-        durationMs: Date.now() - startTime
-      }
-    })
+    if (!result.insertedId) throw new Error('Failed to save submission to database')
+    const submissionId = result.insertedId.toString()
 
     await logContactEvent({
-      request,
-      event: ContactEventType.FORM_FAILURE,
-      status: "failure",
-      reason: "Server error",
-      metadata: { 
-        error: String(error),
-        durationMs: Date.now() - startTime
-      }
+      event: ContactEventType.FORM_SUCCESS,
+      serviceType: fields.serviceType,
+      status: 'success',
+      projectDetailsLength: fields.projectDetails.length,
+      metadata: { submissionId, durationMs: Date.now() - startTime }
     })
-    
-    // Handle different types of errors
-    if (error instanceof SyntaxError) {
-      return NextResponse.json({
-        success: false,
-        message: 'Invalid form data. Please try again.'
-      } as ContactFormResponse, { status: 400 })
-    }
+
+    await Logger.info(LogContext.SYSTEM, `New contact submission: ${submissionId}`, {
+      metadata: { formType: FORM_TYPE, submissionId, serviceType: fields.serviceType }
+    })
+
+    // Mirror the submission into the WitUS Inbox. Non-blocking: MongoDB is the system of
+    // record here, so a failed dispatch is logged (form type and HTTP status) but does not
+    // affect the visitor's success response.
+    await notifyInbox({
+      form_type: FORM_TYPE,
+      submitter_email: fields.email,
+      submitter_name: fields.name,
+      priority: 'normal',
+      payload: {
+        name: fields.name,
+        email: fields.email,
+        service_type: fields.serviceType,
+        project_details: fields.projectDetails,
+      },
+    })
+
+    return NextResponse.json({ success: true, message: SUCCESS_MESSAGE } as ContactFormResponse)
+  } catch (error) {
+    // The error name only: a driver error message can echo the document, which holds the
+    // visitor's email and message.
+    const errorName = error instanceof Error ? error.name : 'UnknownError'
+    await Logger.error(LogContext.SYSTEM, 'Contact form error', {
+      metadata: { formType: FORM_TYPE, error: errorName, durationMs: Date.now() - startTime }
+    })
+    await logContactEvent({
+      event: ContactEventType.FORM_FAILURE,
+      status: 'failure',
+      reason: 'Server error',
+      metadata: { error: errorName, durationMs: Date.now() - startTime }
+    })
 
     return NextResponse.json({
       success: false,
