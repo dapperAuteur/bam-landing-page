@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getPageMetadata } from "@/lib/seo";
 import {
   getCourse,
@@ -16,64 +15,67 @@ export const metadata = getPageMetadata({
   path: `/learn/${SLUG}`,
 });
 
+// The seven modules as the course names them (wanderlearn-field-reporter docs/course/,
+// each module's README, read 2026-12-08). Numbered from 0, as in the repo.
 const MODULES = [
   {
+    n: 0,
+    title: "The reflection-loop primitive, and setup",
+    body: "Set up in TypeScript or Python, then build the minimal write, critique and revise loop on customer support replies. It runs offline, with no API key, and a test proves it converges and stops.",
+  },
+  {
     n: 1,
-    title: "Why the first answer is the worst",
-    body: "Where single-pass generation fails, and why reliability, not capability, is usually the gap.",
+    title: "Bounded termination",
+    body: "Give the loop four exits (an iteration counter, convergence detection, human escalation and the recursionLimit backstop) in a deliberate priority order, so it stops on every input for a reason you chose.",
   },
   {
     n: 2,
-    title: "The reflection loop",
-    body: "Generate, critique, revise: the core loop, built in LangGraph as an explicit cycle you can inspect.",
+    title: "Critique design",
+    body: "Write rubrics an LLM can actually score: the three ways a criterion fails, evidence and a suggestion with every verdict, and weights and pass rules kept as data.",
   },
   {
     n: 3,
-    title: "Stopping criteria",
-    body: "When to stop reflecting, convergence, budgets, and guards against loops that revise forever.",
+    title: "Tracing reflection loops in LangSmith",
+    body: "Read a cyclic trace tree and diagnose wasted iterations, critic drift, non-convergence, and a fail-soft critic that hides a total failure, taken from a real bug in a sibling agent.",
   },
   {
     n: 4,
-    title: "Measuring reliability",
-    body: "Turn 'it feels better' into a number with LangSmith evals, datasets, scorers, and before/after deltas.",
+    title: "Eval-driven reflection",
+    body: "Reuse the runtime rubric as an offline regression eval: a small curated dataset, an evaluator that fails loudly on infrastructure errors, and a pairwise comparison of reflection against a single pass.",
   },
   {
     n: 5,
-    title: "Cost vs. reliability",
-    body: "Every reflection pass costs tokens and latency. Decide where the curve stops paying off.",
+    title: "Production: keeping the loop honest",
+    body: "Convergence metrics, alerts on runaway loops, cost per iteration, A/B tests of critic models, and a gate for when a single pass is good enough.",
   },
   {
     n: 6,
-    title: "Deploying a reflection agent",
-    body: "Ship it with LangSmith Deployment, in both Python and TypeScript, with the loop observable in production.",
+    title: "Capstone on a new domain",
+    body: "Apply the whole stack to rewriting dense legal clauses in plain language, then carry the scorer to a third domain to test that the pattern transfers.",
   },
 ];
 
-// The six minimum papers the course rests on (APA 7, links resolve).
+// The spine of the course's reading list (its docs/course/bibliography.md, APA 7, which
+// lists the full set). Links checked 2026-12-08.
+const BIBLIOGRAPHY_URL =
+  "https://github.com/dapperAuteur/wanderlearn-field-reporter/blob/main/docs/course/bibliography.md";
+
 const READING = [
   {
-    cite: "Shinn, N., et al. (2023). Reflexion: Language agents with verbal reinforcement learning.",
-    url: "https://arxiv.org/abs/2303.11366",
+    cite: "Liu, Y., et al. (2023). G-Eval: NLG evaluation using GPT-4 with better human alignment.",
+    url: "https://doi.org/10.18653/v1/2023.emnlp-main.153",
   },
   {
     cite: "Madaan, A., et al. (2023). Self-Refine: Iterative refinement with self-feedback.",
     url: "https://arxiv.org/abs/2303.17651",
   },
   {
-    cite: "Yao, S., et al. (2023). Tree of Thoughts: Deliberate problem solving with large language models.",
-    url: "https://arxiv.org/abs/2305.10601",
+    cite: "Shinn, N., et al. (2023). Reflexion: Language agents with verbal reinforcement learning.",
+    url: "https://arxiv.org/abs/2303.11366",
   },
   {
-    cite: "Wei, J., et al. (2022). Chain-of-thought prompting elicits reasoning in large language models.",
-    url: "https://arxiv.org/abs/2201.11903",
-  },
-  {
-    cite: "Bai, Y., et al. (2022). Constitutional AI: Harmlessness from AI feedback.",
-    url: "https://arxiv.org/abs/2212.08073",
-  },
-  {
-    cite: "Yao, S., et al. (2022). ReAct: Synergizing reasoning and acting in language models.",
-    url: "https://arxiv.org/abs/2210.03629",
+    cite: "Zheng, L., et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena.",
+    url: "https://arxiv.org/abs/2306.05685",
   },
 ];
 
@@ -92,9 +94,7 @@ export default function FoundationCoursePage() {
             </p>
             <h1 className="text-4xl md:text-5xl font-bold mb-4">{course.title}</h1>
             <p className="text-xl text-blue-100 mb-4">{course.pitch}</p>
-            {course.shipDate && (
-              <p className="text-blue-200 font-medium">Ships ~{course.shipDate}</p>
-            )}
+            {course.note && <p className="text-blue-200 font-medium">{course.note}</p>}
           </div>
         </div>
       </section>
@@ -135,8 +135,17 @@ export default function FoundationCoursePage() {
               The literature this course rests on
             </h2>
             <p className="text-gray-600 mb-4">
-              Six papers, the minimum reading behind the reflection-loop patterns
-              taught here.
+              Four papers, the spine of the course&apos;s reading list. The{" "}
+              <a
+                href={BIBLIOGRAPHY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:text-blue-800 underline"
+              >
+                full bibliography
+                <span className="sr-only"> (opens in new tab)</span>
+              </a>{" "}
+              is in the course repo, and every lesson ends with its own references.
             </p>
             <ul className="space-y-3">
               {READING.map((r) => (
@@ -172,6 +181,18 @@ export default function FoundationCoursePage() {
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-4">Links</h2>
               <ul className="space-y-2">
+                {course.courseUrl && (
+                  <li>
+                    <a
+                      href={course.courseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 font-medium"
+                    >
+                      The course on GitHub ↗
+                    </a>
+                  </li>
+                )}
                 <li>
                   <a
                     href={course.repoUrl}
@@ -179,7 +200,7 @@ export default function FoundationCoursePage() {
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:text-blue-800 font-medium"
                   >
-                    Repo, README outline ↗
+                    The Wanderlearn Field Reporter repo ↗
                   </a>
                 </li>
               </ul>
@@ -188,23 +209,26 @@ export default function FoundationCoursePage() {
         </div>
       </section>
 
-      {/* Notify CTA */}
+      {/* Start CTA */}
       <section className="section-padding pt-0">
         <div className="container-max">
-          <div className="max-w-4xl mx-auto bg-white border-2 border-amber-200 rounded-2xl p-8 md:p-10 shadow-md text-center">
+          <div className="max-w-4xl mx-auto bg-white border-2 border-blue-200 rounded-2xl p-8 md:p-10 shadow-md text-center">
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3">
-              Not shipped yet, want a nudge when it is?
+              Start the Foundation course
             </h2>
             <p className="text-gray-700 mb-6 text-lg leading-relaxed">
-              The Foundation course ships ~{course.shipDate}. Send a quick note
-              and I&apos;ll tell you the day it&apos;s live.
+              Seven modules, each with lessons, a lab and a quiz, and a loop you can
+              run offline with no API key. Start with Module 0 in the course folder.
             </p>
-            <Link
-              href="/hire?utm_campaign=foundation-notify"
+            <a
+              href={course.courseUrl ?? course.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-block btn-primary bg-blue-600 text-white hover:bg-blue-700 text-lg"
             >
-              Notify me when it ships →
-            </Link>
+              Open the course on GitHub ↗
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
           </div>
         </div>
       </section>

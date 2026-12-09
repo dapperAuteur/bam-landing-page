@@ -4,22 +4,29 @@ import { getPageMetadata } from "@/lib/seo";
 // ---------------------------------------------------------------------------
 // SINGLE SOURCE OF TRUTH for the LangChain Academy course portfolio.
 //
-// This `COURSES` array is the ONE place course status, ship dates, and links
-// live. Each per-course page (app/learn/<slug>/page.tsx) imports from here, so
-// flipping a course from "🟡 Coming soon" to "🟢 Live", or correcting a ship
-// date, propagates to BOTH the /learn index and that course's landing page
-// from a single edit. Do not duplicate this data anywhere else.
+// This `COURSES` array is the ONE place course status, notes, and links live.
+// Each per-course page (app/learn/<slug>/page.tsx) imports from here, so
+// flipping a course from "🟡 In progress" to "🟢 Live" propagates to BOTH the
+// /learn index and that course's landing page from a single edit. Do not
+// duplicate this data anywhere else.
+//
+// Never publish a ship date. A course is "🟢 Live" when its material is public
+// in its repo (link it with `courseUrl`); otherwise it is "🟡 In progress",
+// with no date. On 2026-12-08 the Quickstart and Foundation material was
+// checked in their public repos and both flipped to Live; their videos are
+// not recorded yet, which `note` says.
 // ---------------------------------------------------------------------------
 
 export type CourseCard = {
   slug: string; // e.g. "project-multi-agent-rag"
   title: string;
   tier: "Project" | "Quickstart" | "Foundation";
-  status: "🟢 Live" | "🟡 Coming soon";
+  status: "🟢 Live" | "🟡 In progress";
   pitch: string; // one-line
   stack: string[];
-  shipDate?: string; // 🟡 only, rendered as "Ships ~<date>"
+  note?: string; // one plain sentence about what is not done yet, never a date
   repoUrl: string; // canonical GitHub URL (publishes with the course)
+  courseUrl?: string; // the course material itself, when it lives in a folder of the repo
   deployedUrl?: string; // 🟢 only, live demo
 };
 
@@ -41,23 +48,27 @@ export const COURSES: CourseCard[] = [
     slug: "quickstart-durable-hitl",
     title: "Durable HITL with a Postgres Checkpointer",
     tier: "Quickstart",
-    status: "🟡 Coming soon",
+    status: "🟢 Live",
     pitch:
       "Your human-in-the-loop agent silently loses its state when the worker restarts. Here's the 10-line fix, a Postgres checkpointer that survives the crash.",
     stack: ["LangGraph", "Postgres", "LangSmith"],
-    shipDate: "June 10, 2026",
+    note: "The notebook and lessons are live. The video walkthrough is in progress.",
     repoUrl: `${GH}/witus-triage-agent`,
+    courseUrl: `${GH}/witus-triage-agent/tree/main/docs/course/module-0-durable-hitl`,
   },
   {
     slug: "foundation-reflection-loops",
     title: "Reflection-Loop Reliability",
     tier: "Foundation",
-    status: "🟡 Coming soon",
+    status: "🟢 Live",
     pitch:
       "An agent's first answer is usually its worst. Reflection loops let it critique and revise its own output, and let you measure the reliability gain instead of hoping for one.",
-    stack: ["LangGraph", "LangSmith", "LangSmith Deployment", "Python", "TypeScript"],
-    shipDate: "late July 2026",
+    // The course's runnable code is TypeScript; Python learners get a setup track and a
+    // translation table. It does not use LangSmith Deployment.
+    stack: ["LangGraph", "LangSmith", "TypeScript", "Python"],
+    note: "The lessons, labs and quizzes are live. The videos are scripted and not recorded yet.",
     repoUrl: `${GH}/wanderlearn-field-reporter`,
+    courseUrl: `${GH}/wanderlearn-field-reporter/tree/main/docs/course`,
   },
 ];
 
@@ -180,10 +191,8 @@ function CourseCardView({ course }: { course: CourseCard }) {
           <ToolChip key={tool} label={tool} />
         ))}
       </div>
-      {course.shipDate && (
-        <p className="text-sm text-amber-700 font-medium mb-4">
-          Ships ~{course.shipDate}
-        </p>
+      {course.note && (
+        <p className="text-sm text-gray-600 mb-4">{course.note}</p>
       )}
       <div className="mt-auto pt-2">
         <Link
@@ -236,8 +245,8 @@ export default function LearnIndexPage() {
                 The courses
               </h2>
               <p className="text-gray-600 text-lg">
-                One live now, two shipping soon. Status reflects course reality;
-                this page is the source of truth.
+                All three are live, each with a public repo you can fork. Some
+                course videos are still in progress.
               </p>
             </div>
             <div className="grid md:grid-cols-3 gap-6">
