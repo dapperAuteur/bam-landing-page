@@ -6,9 +6,11 @@ interface AccessCodeFormProps {
   eventName: string
   clientName: string
   onAuthenticate: (code: string) => Promise<boolean>
+  /** Why the viewer is back at this form, e.g. the code stopped working mid-visit. */
+  notice?: string | null
 }
 
-export default function AccessCodeForm({ eventName, clientName, onAuthenticate }: AccessCodeFormProps) {
+export default function AccessCodeForm({ eventName, clientName, onAuthenticate, notice }: AccessCodeFormProps) {
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,9 +38,11 @@ export default function AccessCodeForm({ eventName, clientName, onAuthenticate }
           <h2 className="text-lg font-semibold text-gray-800">{eventName}</h2>
           <p className="text-gray-600">{clientName}</p>
         </div>
-        {error && (
-          <p className="text-red-600 text-sm text-center mb-4" role="alert">{error}</p>
-        )}
+        {error ? (
+          <p id="access-error" className="text-red-600 text-sm text-center mb-4" role="alert">{error}</p>
+        ) : notice ? (
+          <p className="text-gray-700 text-sm text-center mb-4" role="status">{notice}</p>
+        ) : null}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="access-code" className="block text-sm font-medium text-gray-700 mb-1">

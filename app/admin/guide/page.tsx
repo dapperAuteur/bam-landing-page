@@ -98,8 +98,8 @@ export default function AdminGuidePage() {
                 <ul className="list-disc list-inside space-y-2 text-gray-700 ml-2">
                   <li><strong>Allow Downloads</strong>: let clients download individual files</li>
                   <li><strong>Allow Full-Size Access</strong>: show original resolution images</li>
-                  <li><strong>Require Password</strong>: protect with an access code</li>
-                  <li><strong>Access Code</strong>: the password clients must enter</li>
+                  <li><strong>Require Password</strong>: protect with an access code. Every like, comment, approval and download checks the code, not only the first visit</li>
+                  <li><strong>Access Code</strong>: the password clients must enter. With Require Password on and no code set, the gallery stays locked for everyone</li>
                   <li><strong>Show Metadata</strong>: display file info on media cards</li>
                   <li><strong>Enable Social Sharing</strong>: allow sharing links from gallery</li>
                   <li><strong>Layout Mode</strong>: grid, masonry, or slideshow</li>

@@ -1,23 +1,35 @@
-// src/app/api/client-gallery/[galleryId]/authenticate/route.ts
+// app/api/client-gallery/[galleryId]/authenticate/route.ts
 import { NextRequest, NextResponse } from 'next/server'
-import clientPromise from './../../../../../lib/db/mongodb'
-import { ClientGallery } from './../../../../../types/client-gallery'
+import { accessCodeMatches, invalidCodeResponse, loadGallery } from '@/lib/client-gallery/access'
 
+/**
+ * Checks a viewer's access code and returns the gallery with its photos. The code must be a
+ * non-empty string that matches the stored one, so a gallery with no stored code can never be
+ * unlocked here. Expired galleries answer 410, like the GET route. The viewer keeps the code in
+ * memory and sends it on later calls (see lib/client-gallery/access.ts).
+ */
 export async function POST(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
   try {
-    const { accessCode } = await request.json()
-    const client = await clientPromise
-    const db = client.db('bam_portfolio')
-
-    const gallery = await db.collection<ClientGallery>('client_galleries')
-      .findOne({ galleryId: params.galleryId })
-    
-    if (!gallery || gallery.accessCode !== accessCode) {
-      return NextResponse.json({ error: 'Invalid access code' }, { status: 401 })
+    let accessCode: unknown = null
+    try {
+      const body: unknown = await request.json()
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        accessCode = (body as Record<string, unknown>).accessCode
+      }
+    } catch {
+      // An unreadable body carries no code, so it fails the check below.
     }
-    
-    return NextResponse.json({ 
+
+    const loaded = await loadGallery(params.galleryId)
+    if (!loaded.ok) return loaded.response
+    const { gallery } = loaded
+
+    if (!accessCodeMatches(gallery.accessCode, accessCode)) {
+      return invalidCodeResponse()
+    }
+
+    return NextResponse.json({
       success: true,
       gallery: {
         galleryId: gallery.galleryId,
@@ -29,7 +41,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
         settings: gallery.settings
       }
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Authentication failed' }, { status: 500 })
   }
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import clientPromise from '../../../../../../lib/db/mongodb'
 import { v2 as cloudinary } from 'cloudinary'
 import { checkDownloadRateLimit, recordDownload } from '../../../../../../lib/utils/download-rate-limit'
+import { requireGalleryAccess } from '@/lib/client-gallery/access'
 
 // Configure Cloudinary
 cloudinary.config({
@@ -27,14 +27,12 @@ export async function POST(
 ) {
   const params = await props.params;
   try {
-    const client = await clientPromise
-    const db = client.db('bam_portfolio')
+    // Access code first (404 / 410 / 401), so a protected file is never served without it.
+    const access = await requireGalleryAccess(request, params.galleryId)
+    if (!access.ok) return access.response
+    const { db, gallery } = access
 
-    const gallery = await db.collection('client_galleries').findOne({
-      galleryId: params.galleryId
-    })
-
-    if (!gallery || !gallery.settings?.allowDownloads) {
+    if (!gallery.settings?.allowDownloads) {
       return NextResponse.json({ error: 'Downloads not allowed' }, { status: 403 })
     }
 
