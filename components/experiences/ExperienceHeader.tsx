@@ -4,7 +4,7 @@ export default function ExperienceHeader() {
       <div className="container-max">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-4xl md:text-5xl font-bold mb-6">
-            Developer Advocate & Technical Educator
+            Developer Relations & Technical Educator
           </h1>
           <p className="text-xl md:text-2xl mb-4 text-indigo-100">
             15+ Years of Technical Problem-Solving & Community Building

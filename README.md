@@ -1,6 +1,6 @@
 # BAM: Brand Anthony McDonald
 
-Personal brand platform and portfolio for Brand Anthony McDonald: developer advocate, voiceover artist, business consultant, and content creator. Lives at **[brandanthonymcdonald.com](https://brandanthonymcdonald.com)** and is part of the WitUS ecosystem.
+Personal brand platform and portfolio for Brand Anthony McDonald: developer relations, voiceover artist, business consultant, and content creator. Lives at **[brandanthonymcdonald.com](https://brandanthonymcdonald.com)** and is part of the WitUS ecosystem.
 
 ## About
 

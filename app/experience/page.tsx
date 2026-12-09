@@ -8,7 +8,7 @@ import { getProjectsWithOverrides } from '@/lib/projectData'
 import { getSkillsWithOverrides } from '@/lib/skillCategoryData'
 
 export const metadata: Metadata = {
-  title: 'Experience | Brand Anthony McDonald - Developer Advocate & Brand Ambassador',
+  title: 'Experience | Brand Anthony McDonald - Developer Relations & Brand Ambassador',
   description: 'Developer Relations at Dgraph, freeCodeCamp and PhxJS community leadership, brand ambassador work and technical education.',
   alternates: { canonical: 'https://brandanthonymcdonald.com/experience' },
   openGraph: {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Experience | Brand Anthony McDonald',
-    description: 'Developer Advocate and Brand Ambassador experience.',
+    description: 'Developer Relations and Brand Ambassador experience.',
   },
 }
 
