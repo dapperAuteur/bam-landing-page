@@ -9,7 +9,8 @@ import { NextRequest } from "next/server";
  *   2. the rate limiter counted the raw address while the audit row stored it with `<` and
  *      `>` stripped, so the per-email limit never matched the rows it counts;
  *   3. the "accepted" log line carried the visitor's email address (and, through `request`,
- *      the IP address);
+ *      the IP address); since the review of 2026-12-08 no log line on this path passes
+ *      `request` at all;
  *   4. validation measured the raw text, so a name that cleans to "" reached the Inbox.
  *
  * Every collaborator is mocked: no network, no database, no real keys.
@@ -23,7 +24,7 @@ interface InboxSubmissionArg {
   payload: Record<string, unknown>;
 }
 
-const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo } = vi.hoisted(
+const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo, logWarning, logError } = vi.hoisted(
   () => {
     const state = {
       recaptcha: { ok: true, score: 0.9 } as { ok: boolean; score?: number; reason?: string },
@@ -50,7 +51,13 @@ const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, lo
     const logInfo = vi.fn<
       (context: string, message: string, options?: Record<string, unknown>) => Promise<null>
     >(async () => null);
-    return { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo };
+    const logWarning = vi.fn<
+      (context: string, message: string, options?: Record<string, unknown>) => Promise<null>
+    >(async () => null);
+    const logError = vi.fn<
+      (context: string, message: string, options?: Record<string, unknown>) => Promise<null>
+    >(async () => null);
+    return { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo, logWarning, logError };
   }
 );
 
@@ -64,8 +71,8 @@ vi.mock("@/lib/logging/logger", () => ({
   LogContext: { SYSTEM: "system" },
   Logger: {
     info: logInfo,
-    warning: vi.fn(async () => null),
-    error: vi.fn(async () => null),
+    warning: logWarning,
+    error: logError,
   },
 }));
 
@@ -108,7 +115,25 @@ beforeEach(() => {
   submitToInbox.mockClear();
   insertOne.mockClear();
   logInfo.mockClear();
+  logWarning.mockClear();
+  logError.mockClear();
 });
+
+/** Every log call on this path, at any level: none may carry `request` or personal data. */
+function allLogCalls() {
+  return [...logInfo.mock.calls, ...logWarning.mock.calls, ...logError.mock.calls];
+}
+
+function expectNoPersonalDataLogged() {
+  for (const [, , options] of allLogCalls()) {
+    // Passing `request` would make the logger record the IP address and user agent.
+    expect(options).not.toHaveProperty("request");
+  }
+  const logged = JSON.stringify(allLogCalls());
+  for (const personal of ["pat@example.com", "Pat@Example.com", "Pat Recruiter", "Developer Relations role", "198.51.100.23", "vitest-agent"]) {
+    expect(logged).not.toContain(personal);
+  }
+}
 
 describe("POST /api/forms/hire and /api/forms/partner", () => {
   it("sends a valid hire request to the Inbox at normal priority, cleaned", async () => {
@@ -187,6 +212,8 @@ describe("POST /api/forms/hire and /api/forms/partner", () => {
     expect(response.status).toBe(429);
     expect(submitToInbox).not.toHaveBeenCalled();
     expect(insertOne).not.toHaveBeenCalled();
+    expect(logWarning).toHaveBeenCalledTimes(1);
+    expectNoPersonalDataLogged();
   });
 
   // 3. No personal data in the info log.
@@ -241,6 +268,8 @@ describe("POST /api/forms/hire and /api/forms/partner", () => {
     expect(response.status).toBe(400);
     expect(verifyRecaptcha).toHaveBeenCalledWith(undefined, "hire_submit");
     expect(checkFormRateLimit).not.toHaveBeenCalled();
+    expect(logWarning).toHaveBeenCalledTimes(1);
+    expectNoPersonalDataLogged();
   });
 
   it("answers 502 when the Inbox POST fails, and still writes the audit row", async () => {
@@ -250,6 +279,21 @@ describe("POST /api/forms/hire and /api/forms/partner", () => {
     expect(insertOne).toHaveBeenCalledTimes(1);
     expect(insertOne.mock.calls[0][0]).toMatchObject({ inboxStatus: "error" });
     expect(logInfo).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledTimes(1);
+    expectNoPersonalDataLogged();
+  });
+
+  it("logs only the error name when the audit write fails", async () => {
+    insertOne.mockImplementationOnce(async () => {
+      const error = new Error("E11000 duplicate key { payload.email: \"pat@example.com\" }");
+      error.name = "MongoServerError";
+      throw error;
+    });
+    const response = await hire(VALID);
+    expect(response.status).toBe(200);
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError.mock.calls[0][2]?.metadata).toEqual({ formType: "hire", error: "MongoServerError" });
+    expectNoPersonalDataLogged();
   });
 });
 
