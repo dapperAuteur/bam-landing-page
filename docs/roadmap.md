@@ -30,7 +30,7 @@ BrandAnthonyMcDonald.com is BAM's personal site: portfolio, blog, booking forms,
 - Forms and logs: one function shapes every Inbox submission (no blank name, no malformed email), the contact, education and guest-speaker forms move to the same checks as hire and partner, and no log line keeps a request, an email, a name or an IP address (branch `fix/remaining-forms-inbox-check`)
 - Cleanup scripts for log rows written before that change: a read-only count and a dry-run redaction, plus a recommended 90-day TTL (branch `fix/old-log-rows-cleanup`, task 133)
 - Past-role copy says Developer Relations, the title held (branch `fix/experience-title-devrel`)
-- Blog drafts waiting on their publish tasks (tasks 51 to 132): most sit in `/admin/blog` as unpublished drafts, a few are still on `content/` branches; the publishing order lives in the witus blog ledger
+- Blog drafts waiting on their publish tasks (tasks 51 to 138): most sit in `/admin/blog` as unpublished drafts, a few are still on `content/` branches; the publishing order lives in the witus blog ledger
 
 ## Next
 - Run the old-log-row cleanup in production, then decide the TTL on the log collections (task 133)
