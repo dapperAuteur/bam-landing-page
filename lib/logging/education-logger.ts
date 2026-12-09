@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest } from "next/server";
 import clientPromise from "./../db/mongodb";
-import { getClientIp } from "@/lib/utils/client";
 import { EducationFormData, CorvidEducationFormData } from "./../../types/education";
+import { checkSubmissionRateLimit, type FormRateLimitResult } from "@/lib/inbox/formRateLimit";
 
 export enum EducationEventType {
   FORM_SUBMISSION = "education_form_submission",
@@ -13,6 +12,11 @@ export enum EducationEventType {
   RATE_LIMIT_EXCEEDED = "education_rate_limit_exceeded"
 }
 
+/**
+ * What an `education_logs` row keeps about the form. Since 2026-12-09: the form type and
+ * counts only. Rows written before then also hold the visitor's name, email, school, district,
+ * city, state and country; the optional fields describe those rows.
+ */
 export interface SanitizedEducationFormData {
   name?: string;
   email?: string;
@@ -26,13 +30,17 @@ export interface SanitizedEducationFormData {
   customCreationRequest?: boolean;
 }
 
+/**
+ * One row in `education_logs`. Since 2026-12-09 a row holds the event, its outcome and
+ * non-personal details only; `email`, `ipAddress` and `userAgent` exist on older rows only.
+ */
 export interface EducationLog {
   _id?: string;
   event: EducationEventType;
   email?: string;
   formType?: string;
-  ipAddress: string;
-  userAgent: string;
+  ipAddress?: string;
+  userAgent?: string;
   status: "success" | "failure" | "spam";
   reason?: string;
   formData?: SanitizedEducationFormData;
@@ -40,9 +48,9 @@ export interface EducationLog {
   timestamp: Date;
 }
 
-/**
- * Log to MongoDB and console
- */
+/** Where the education forms' accepted submissions live; the limiter and spam check count them. */
+const EDUCATION_SUBMISSIONS = { collection: "education_submissions", emailField: "email" };
+
 async function logToMongoDB(logEntry: EducationLog): Promise<string> {
   try {
     const client = await clientPromise;
@@ -51,27 +59,28 @@ async function logToMongoDB(logEntry: EducationLog): Promise<string> {
     const result = await educationLogsCollection.insertOne(logEntry);
     return result.insertedId.toString();
   } catch (error) {
-    console.error("Failed to log to MongoDB:", error);
+    console.error("Failed to log education event:", error instanceof Error ? error.name : "UnknownError");
     return "logging-failed";
   }
 }
 
 /**
- * Log an education form event to the database
+ * Log an education form event to `education_logs` (and the console).
+ *
+ * Identifiers only: the event, status, reason, form type, grade count and metadata such as
+ * the submission id. No name, email, phone, school, location, IP address or user agent.
+ * Until 2026-12-09 every row held the visitor's name, email, school and location plus the IP
+ * address and user agent, because the rate limiter counted this collection.
  */
 export async function logEducationEvent({
-  request,
   event,
-  email = undefined,
   formType = undefined,
   status,
   reason = undefined,
   formData = undefined,
   metadata = {},
 }: {
-  request: NextRequest;
   event: EducationEventType;
-  email?: string;
   formType?: string;
   status: "success" | "failure" | "spam";
   reason?: string;
@@ -80,36 +89,14 @@ export async function logEducationEvent({
 }): Promise<string> {
   try {
     const message = `Education event: ${event}, status: ${status}${reason ? `, reason: ${reason}` : ''}`;
-    
-    // Log to console
-    console.log(`[EDUCATION] ${message}`, {
-      email,
-      formType,
-      reason,
-      event,
-      status,
-      metadata
-    });
+    console.log(`[EDUCATION] ${message}`, { formType, metadata });
 
-    const ipAddress = getClientIp(request);
-    const userAgent = request.headers.get("user-agent") || "unknown";
-    
     const logEntry: EducationLog = {
       event,
-      email,
       formType,
-      ipAddress,
-      userAgent,
       status,
       reason,
       formData: formData ? {
-        name: formData.name,
-        email: formData.email,
-        schoolName: formData.schoolName,
-        schoolDistrict: formData.schoolDistrict,
-        city: formData.city,
-        state: formData.state,
-        country: formData.country,
         formType: formData.formType,
         gradesTeachingCount: 'gradesTeaching' in formData ? (formData as CorvidEducationFormData).gradesTeaching?.length : undefined,
         customCreationRequest: formData.customCreationRequest
@@ -117,16 +104,17 @@ export async function logEducationEvent({
       metadata,
       timestamp: new Date(),
     };
-    
+
     return await logToMongoDB(logEntry);
   } catch (error) {
-    console.error("Failed to log education event:", error);
+    console.error("Failed to log education event:", error instanceof Error ? error.name : "UnknownError");
     return "logging-failed";
   }
 }
 
 /**
- * Check for spam patterns in education form submissions
+ * Check for spam patterns in education form submissions. The volume and duplicate checks
+ * count the accepted submissions in `education_submissions`, not the log.
  */
 export async function checkForEducationSpam(
   formData: EducationFormData,
@@ -135,31 +123,31 @@ export async function checkForEducationSpam(
   try {
     const client = await clientPromise;
     const db = client.db('bam_portfolio');
-    const educationLogsCollection = db.collection<EducationLog>("education_logs");
-    
+    const submissions = db.collection(EDUCATION_SUBMISSIONS.collection);
+
     const lookbackTime = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    
+
     let spamScore = 0;
     const reasons: string[] = [];
 
     // Check submission frequency from same IP
-    const submissionsFromIp = await educationLogsCollection.countDocuments({
+    const submissionsFromIp = await submissions.countDocuments({
       ipAddress,
-      timestamp: { $gte: lookbackTime },
+      submittedAt: { $gte: lookbackTime },
     });
-    
+
     if (submissionsFromIp >= 5) {
       spamScore += 0.4;
       reasons.push(`${submissionsFromIp} submissions from same IP in 24h`);
     }
 
     // Check for duplicate school information
-    const duplicateSchool = await educationLogsCollection.countDocuments({
-      "formData.schoolName": formData.schoolName,
+    const duplicateSchool = await submissions.countDocuments({
+      schoolName: formData.schoolName,
       email: formData.email,
-      timestamp: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, // 7 days
+      submittedAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, // 7 days
     });
-    
+
     if (duplicateSchool >= 2) {
       spamScore += 0.3;
       reasons.push("Duplicate school submission detected");
@@ -202,83 +190,20 @@ export async function checkForEducationSpam(
       confidence: Math.min(spamScore, 1.0)
     };
   } catch (error) {
-    console.error("Failed to check for education spam:", error);
+    console.error("Failed to check for education spam:", error instanceof Error ? error.name : "UnknownError");
     return { isSpam: false, confidence: 0 };
   }
 }
 
 /**
- * Check rate limiting for education form submissions
+ * Rate limit education form submissions: 3 per hour and 10 per day per IP address, 5 per day
+ * per email, counted in `education_submissions` by the shared limiter. Fails open.
  */
 export async function checkEducationRateLimit(
   ipAddress: string,
   email?: string
-): Promise<{ isLimited: boolean; reason?: string; nextAllowedTime?: Date }> {
-  try {
-    const client = await clientPromise;
-    const db = client.db('bam_portfolio');
-    const educationLogsCollection = db.collection<EducationLog>("education_logs");
-    
-    const hourLimit = 3;
-    const dayLimit = 10;
-    const emailDayLimit = 5;
-    
-    const now = new Date();
-    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    
-    // Check hourly limit by IP
-    const hourlySubmissions = await educationLogsCollection.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneHourAgo },
-      status: { $ne: "spam" }
-    });
-    
-    if (hourlySubmissions >= hourLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded hourly limit of ${hourLimit} submissions`,
-        nextAllowedTime: new Date(oneHourAgo.getTime() + 60 * 60 * 1000)
-      };
-    }
-
-    // Check daily limit by IP
-    const dailySubmissions = await educationLogsCollection.countDocuments({
-      ipAddress,
-      timestamp: { $gte: oneDayAgo },
-      status: { $ne: "spam" }
-    });
-    
-    if (dailySubmissions >= dayLimit) {
-      return {
-        isLimited: true,
-        reason: `Exceeded daily limit of ${dayLimit} submissions`,
-        nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000)
-      };
-    }
-
-    // Check daily limit by email
-    if (email) {
-      const emailDailySubmissions = await educationLogsCollection.countDocuments({
-        email,
-        timestamp: { $gte: oneDayAgo },
-        status: { $ne: "spam" }
-      });
-      
-      if (emailDailySubmissions >= emailDayLimit) {
-        return {
-          isLimited: true,
-          reason: `Exceeded daily limit of ${emailDayLimit} submissions per email`,
-          nextAllowedTime: new Date(oneDayAgo.getTime() + 24 * 60 * 60 * 1000)
-        };
-      }
-    }
-
-    return { isLimited: false };
-  } catch (error) {
-    console.error("Failed to check education rate limit:", error);
-    return { isLimited: false };
-  }
+): Promise<FormRateLimitResult> {
+  return checkSubmissionRateLimit(EDUCATION_SUBMISSIONS, ipAddress, email);
 }
 
 /**
