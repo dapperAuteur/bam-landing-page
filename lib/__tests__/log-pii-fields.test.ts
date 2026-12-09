@@ -54,6 +54,11 @@ describe("LOG_PII_FIELDS", () => {
     expect(LOG_PII_FIELDS.system_logs).toEqual(expect.arrayContaining(["metadata.email", "metadata.userEmail"]));
     // authLogger's sign-in events copied the email into the analytics event's properties.
     expect(LOG_PII_FIELDS.analytics_events).toContain("properties.email");
+    // Portal events stored the client's email, and a proposal response the client's note,
+    // until 2026-12-09.
+    expect(LOG_PII_FIELDS.analytics_events).toEqual(
+      expect.arrayContaining(["properties.clientEmail", "properties.note"])
+    );
   });
 
   it("removes the guest-speaker body and the analytics properties the failure lines copied", () => {

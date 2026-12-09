@@ -30,9 +30,12 @@
 //   analytics_events lib/logging/logger.ts AnalyticsLogger: properties.ipAddress and
 //                 properties.userAgent when a caller passed `request` (portal views),
 //                 properties.email from authLogger's sign-in events, and properties.userEmail
-//                 from the user_* helpers (neither had a live caller; listed for safety). The
-//                 portal's clientEmail stays: it names the client of record on that project,
-//                 and the admin project analytics API returns it with each event.
+//                 from the user_* helpers (neither had a live caller; listed for safety), and
+//                 the client portal's properties.clientEmail on every portal event (from
+//                 ad1ef07, 2026-02-28) plus the client's properties.note on a proposal
+//                 response. Since fix/remaining-forms-inbox-check (2026-12-09) portal events
+//                 store the project id only; a project has one client of record, so the id
+//                 still says whose portal it was, and the admin analytics page reads neither.
 
 export const DATABASE = 'bam_portfolio'
 
@@ -76,7 +79,14 @@ export const LOG_PII_FIELDS = {
   ],
   guest_speaker_logs: ['name', 'email', 'ipAddress', 'userAgent', 'metadata.body'],
   workout_feedback_logs: ['email', 'ipAddress', 'userAgent'],
-  analytics_events: ['properties.ipAddress', 'properties.userAgent', 'properties.email', 'properties.userEmail'],
+  analytics_events: [
+    'properties.ipAddress',
+    'properties.userAgent',
+    'properties.email',
+    'properties.userEmail',
+    'properties.clientEmail',
+    'properties.note',
+  ],
 }
 
 /**
