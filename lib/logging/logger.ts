@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest } from "next/server";
 import clientPromise from "./../db/mongodb";
-import { getClientIp } from "@/lib/utils/client";
+import { maskEmails, redactLogMetadata } from "./redact";
 
 // Log severity levels
 export enum LogLevel {
@@ -29,6 +28,20 @@ export interface BaseLogEntry {
   metadata?: Record<string, any>;
 }
 
+/**
+ * The convenience methods' options: `userId` and `requestId` go on the row, everything else
+ * is metadata. A `request` passed by older call sites is dropped, never stored.
+ */
+export function splitLogOptions(options: Record<string, any>): {
+  userId?: string;
+  requestId?: string;
+  metadata: Record<string, any>;
+} {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { userId, requestId, request, metadata, ...rest } = options;
+  return { userId, requestId, metadata: { ...(metadata || {}), ...rest } };
+}
+
 // Centralized Logger
 export class Logger {
   // Store configuration options
@@ -43,14 +56,14 @@ export class Logger {
     return Math.random().toString(36).substring(2, 15);
   }
 
-  // Core logging method
+  // Core logging method. It takes no `request`: until 2026-12-09 it copied the visitor's
+  // IP address and user agent from one into every row (see lib/logging/redact.ts).
   static async log({
     context,
     level,
     message,
     userId = undefined,
     requestId = undefined,
-    request = undefined,
     metadata = {}
   }: {
     context: LogContext;
@@ -58,7 +71,6 @@ export class Logger {
     message: string;
     userId?: string;
     requestId?: string;
-    request?: NextRequest;
     metadata?: Record<string, any>;
   }): Promise<string | null> {
     // Skip logs below minimum level
@@ -71,27 +83,23 @@ export class Logger {
       requestId = this.generateRequestId();
     }
 
-    // Extract client info if request is provided
-    if (request) {
-      metadata.ipAddress = getClientIp(request);
-      metadata.userAgent = request.headers.get("user-agent") || "unknown";
-    }
-
     // Sanitize metadata to prevent serialization errors. This ensures that complex
     // objects (like class instances) are converted to plain objects.
     try {
       metadata = JSON.parse(JSON.stringify(metadata));
     } catch (e) {
-      /* Ignore sanitization errors, proceed with original metadata */
-      console.error("Failed to sanitize metadata:", e);
-      console.error("Original metadata:", metadata);
+      /* Proceed with the original metadata; redaction below still applies. */
+      console.error("Failed to sanitize log metadata:", e instanceof Error ? e.name : "UnknownError");
     }
+
+    // No personal data in any row, whatever the call site passed.
+    metadata = redactLogMetadata(metadata);
 
     // Create log entry
     const logEntry: BaseLogEntry = {
       context,
       level,
-      message,
+      message: maskEmails(message),
       timestamp: new Date(),
       userId,
       requestId,
@@ -150,8 +158,9 @@ export class Logger {
       const result = await db.collection("system_logs").insertOne(logEntry);
       return result.insertedId.toString();
     } catch (error) {
-      // If database logging fails, output to console as fallback
-      console.error("Failed to log to database:", error);
+      // If database logging fails, output to console as fallback. The entry is already
+      // redacted; the driver error is reduced to its name, since its message can echo it.
+      console.error("Failed to log to database:", error instanceof Error ? error.name : "UnknownError");
       console.error("Original log entry:", logEntry);
       return "logging-failed";
     }
@@ -159,27 +168,19 @@ export class Logger {
 
   // Convenience methods for different log levels
   static async debug(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.DEBUG, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.DEBUG, message, ...splitLogOptions(options) });
   }
 
   static async info(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.INFO, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.INFO, message, ...splitLogOptions(options) });
   }
 
   static async warning(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.WARNING, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.WARNING, message, ...splitLogOptions(options) });
   }
 
   static async error(context: LogContext, message: string, options: Record<string, any> = {}): Promise<string | null> {
-    const { userId, requestId, request, metadata, ...rest } = options;
-    const finalMetadata = { ...(metadata || {}), ...rest };
-    return this.log({ context, level: LogLevel.ERROR, message, userId, requestId, request, metadata: finalMetadata });
+    return this.log({ context, level: LogLevel.ERROR, message, ...splitLogOptions(options) });
   }
 }
 
@@ -192,24 +193,17 @@ export class AnalyticsLogger {
     USER_SIGNUP: "user_signup"
   };
 
-  // Record an analytics event
+  // Record an analytics event. It takes no `request`: until 2026-12-09 it stored the
+  // visitor's IP address and user agent with every event that passed one.
   static async trackEvent({
     userId,
     eventType,
-    properties = {},
-    request = undefined
+    properties = {}
   }: {
     userId?: string;
     eventType: string;
     properties?: Record<string, any>;
-    request?: NextRequest;
   }): Promise<string | null> {
-    // Get request data if available
-    if (request) {
-      properties.ipAddress = getClientIp(request);
-      properties.userAgent = request.headers.get("user-agent") || "unknown";
-    }
-
     // Add timestamp if not provided
     if (!properties.timestamp) {
       properties.timestamp = new Date();
@@ -223,7 +217,8 @@ export class AnalyticsLogger {
       console.error("Failed to sanitize metadata:", e);
     }
 
-    // First log through the main logger for operational visibility
+    // First log through the main logger for operational visibility: the event type and the
+    // non-personal properties only (the logger drops emails, names and notes).
     const logContext = this.getContextFromEventType(eventType);
     const requestId = await Logger.info(
       logContext,
@@ -251,7 +246,7 @@ export class AnalyticsLogger {
       await Logger.error(
         LogContext.SYSTEM,
         `Failed to store analytics event: ${eventType}`,
-        { metadata: { error, properties } }
+        { metadata: { error: error instanceof Error ? error.name : "UnknownError" } }
       );
       return null;
     }
@@ -263,34 +258,26 @@ export class AnalyticsLogger {
     return LogContext.SYSTEM;
   }
 
-  // Specific tracking methods for common events
-  static async trackUserFormSubmission(userId: string, formData: any): Promise<string | null> {
+  // Specific tracking methods for common events. The user id identifies the account; the
+  // email address is not stored with the event (no caller passes one since 2026-12-09).
+  static async trackUserFormSubmission(userId: string): Promise<string | null> {
     return this.trackEvent({
       userId,
       eventType: this.EventType.USER_FORM_SUBMISSION,
-      properties: {
-        userEmail: formData.email
-      }
     });
   }
 
-  static async trackUserLogin(userId: string, formData: any): Promise<string | null> {
+  static async trackUserLogin(userId: string): Promise<string | null> {
     return this.trackEvent({
       userId,
       eventType: this.EventType.USER_LOGIN,
-      properties: {
-        userEmail: formData.email
-      }
     });
   }
 
-  static async trackUserSignUp(userId: string, formData: any): Promise<string | null> {
+  static async trackUserSignUp(userId: string): Promise<string | null> {
     return this.trackEvent({
       userId,
       eventType: this.EventType.USER_SIGNUP,
-      properties: {
-        userEmail: formData.email
-      }
     });
   }
 

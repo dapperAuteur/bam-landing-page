@@ -1,5 +1,4 @@
 import { AnalyticsLogger } from '@/lib/logging/logger'
-import type { NextRequest } from 'next/server'
 
 // Extend AnalyticsLogger event types for portal tracking
 export const PortalEventType = {
@@ -17,15 +16,12 @@ export const PortalEventType = {
 
 export type PortalEventTypeValue = typeof PortalEventType[keyof typeof PortalEventType]
 
-export async function trackPortalView(
-  projectId: string,
-  clientEmail: string,
-  request?: NextRequest
-): Promise<void> {
+// No `request`: until 2026-12-09 a portal view stored the viewer's IP address and user agent
+// with the event.
+export async function trackPortalView(projectId: string, clientEmail: string): Promise<void> {
   await AnalyticsLogger.trackEvent({
     eventType: PortalEventType.PROPOSAL_VIEWED,
-    properties: { projectId, clientEmail },
-    request
+    properties: { projectId, clientEmail }
   })
 }
 
