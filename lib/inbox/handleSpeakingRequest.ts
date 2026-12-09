@@ -8,7 +8,9 @@ import { checkFormRateLimit } from "@/lib/inbox/formRateLimit";
 import { submitToInbox } from "@/lib/inbox/signedFetch";
 import {
   SPEAKING_FORM_TYPE,
+  SPEAKING_INBOX_PRIORITY,
   SPEAKING_RECAPTCHA_ACTION,
+  SPEAKING_REPLY_PROMISE,
   cleanText,
   validateSpeakingRequest,
   type SpeakingFieldErrors,
@@ -152,7 +154,8 @@ export async function handleSpeakingRequest(
       form_type: SPEAKING_FORM_TYPE,
       submitter_email: payload.email,
       submitter_name: payload.name,
-      priority: "normal",
+      // High, so the Inbox texts BAM: invitations tend to come with a booking deadline.
+      priority: SPEAKING_INBOX_PRIORITY,
       payload,
     });
     audit.inboxId = inboxResult.id;
@@ -195,7 +198,6 @@ export async function handleSpeakingRequest(
 
   return NextResponse.json({
     success: true,
-    message:
-      "Thanks, your request is in. I respond personally within 24 hours during the work week.",
+    message: `Thanks, your request is in. I respond personally ${SPEAKING_REPLY_PROMISE}.`,
   });
 }

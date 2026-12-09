@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SpeakingRequestForm from "@/components/forms/SpeakingRequestForm";
 import { getPageMetadata } from "@/lib/seo";
+import { SPEAKING_REPLY_PROMISE, UNPAID_VENUES, listInWords } from "@/lib/forms/speakingRequest";
 
 export const metadata = getPageMetadata({
   title: "Invite Brand Anthony McDonald to Your Show or Event",
@@ -170,15 +171,15 @@ export default function SpeakingPage() {
               Before you send it
             </h2>
             <ul className="list-disc pl-5 space-y-2 text-gray-700">
+              <li>An honorarium is suggested, and travel is extra.</li>
               <li>
-                An honorarium is suggested, and travel is extra. I do take some unpaid appearances,
-                so if there is no budget, say so and tell me about your audience.
+                I take some unpaid appearances at {listInWords(UNPAID_VENUES)}, when the event has
+                no ticket price. If there is no budget, say so and tell me about your audience.
               </li>
               <li>If it is recorded, tell me whether I can share it and post clips afterward.</li>
               <li>I check every request against my calendar before I say yes.</li>
               <li>
-                I reply personally within 24 hours during the work week, with a yes, a no, or
-                questions.
+                I reply personally {SPEAKING_REPLY_PROMISE}, with a yes, a no, or questions.
               </li>
             </ul>
           </section>
