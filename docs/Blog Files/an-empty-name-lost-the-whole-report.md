@@ -8,7 +8,7 @@ Excerpt: My WitUS apps send their form submissions to one Inbox. It accepts a su
          found, the one-function fix, what a check of every other app found, and what I would
          change about contracts between my apps.
 Tags:    WitUS, Learn.WitUS, APIs, Validation, Zod, Better Auth, BrandAnthonyMcDonald.com
-PUBLISH ONLY AFTER: bam-landing-page fix/remaining-forms-inbox-check (a5b1da5, or the bundle that carries it) is merged and its Production deploy is green. The Learn.WitUS half is done: bundle/parler-and-inbox-fix-2026-12-09 merged into main as 6025d1df on 2026-12-09, Production deploy success. Publish on or after the day my-forms-wrote-visitors-into-the-logs goes out, because this post links it. Rewrite "Where it stands" on the day, and the "fixes are queued" paragraph if any other app has been fixed by then.
+PUBLISH ONLY AFTER: bam-landing-page fix/remaining-forms-inbox-check (a5b1da5, or the bundle that carries it) is merged and its Production deploy is green. The Learn.WitUS half is done: bundle/parler-and-inbox-fix-2026-12-09 merged into main as 6025d1df on 2026-12-09, Production deploy success. Publish on or after the day my-forms-wrote-visitors-into-the-logs goes out, because this post links it. Rewrite "Where it stands" on the day, and the "other fixes are started, not done" paragraph and the app lists if any other app's fix/inbox-contract-2026-12-09 branch has merged by then.
 -->
 
 # A Missing Name Is Fine. An Empty Name Lost the Whole Report.
@@ -136,7 +136,7 @@ Three more differ only on length: the Inbox stops at 255 characters, and the ECS
 
 **What happens after a refusal is the real problem.** In most of these apps the person sees success, the app keeps its own copy, and the Inbox copy is gone. What differs is whether anyone could tell. Most log the status. A few log nothing: CentenarianOS's lead email sender has an empty catch, three waitlists (Centenarian Coach, Wanderlearn Field Reporter and the triage agent) throw the result away, and the two hand-written senders ignore the answer. Two apps can find their losses later, because their stored rows show whether the send went through: the Fitness Data Analytics Course page and Invest.WitUS.
 
-**The fixes are queued, not done.** Learn.WitUS's fix is live. My site's is on a branch waiting to merge. For every other app, the plan is one small branch each with the same pattern: the Inbox's own rules for name and email, blank fields left out, a refusal logged with its status and form type, and nothing dropped without a trace. RealEstate.WitUS and Stay.WitUS also need the standard sender. Those branches wait on my go-ahead.
+**The other fixes are started, not done.** Learn.WitUS's fix is live. My site's is on a branch waiting to merge. For every other app, the fix is one small branch each with the same pattern: the Inbox's own rules for name and email, blank fields left out, a refusal logged with its status and form type, and nothing dropped without a trace. RealEstate.WitUS and Stay.WitUS also need the standard sender. As I write this, those branches are open and none of them is merged.
 
 ## What I would carry
 
@@ -152,7 +152,7 @@ Three more differ only on length: the Inbox stops at 255 characters, and the ECS
 
 - **Live:** Learn.WitUS's fix, merged December 9, production deploy succeeded.
 - **Waiting to merge:** my site's fix, on the branch with the rest of its form fixes.
-- **Queued:** one branch per remaining app, after my go-ahead. Until then, the lists above still describe those apps.
+- **Open:** one branch per remaining app, none merged. Until each one merges, the lists above still describe that app.
 - **Not counted:** how many submissions were lost. Each app's own copy is the place to count them, starting with Learn.WitUS's reports from accounts with an empty name.
 
 ## References
