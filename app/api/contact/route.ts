@@ -273,7 +273,7 @@ export async function POST(request: NextRequest) {
           service_type: formData.serviceType,
           project_details: formData.projectDetails,
         },
-      }, request)
+      })
 
       return NextResponse.json({
         success: true,

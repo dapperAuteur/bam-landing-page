@@ -129,9 +129,7 @@ export async function POST(request: NextRequest) {
         submitter_name: name,
         priority: 'normal',
         payload: { name, email, profession, expertise, availability, message },
-      },
-      request
-    );
+      });
 
     await logGuestSpeakerEvent({
       event: 'guest_speaker_success',

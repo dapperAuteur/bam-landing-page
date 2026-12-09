@@ -380,7 +380,7 @@ export async function POST(request: NextRequest) {
         submitter_name: formData.name,
         priority: 'normal',
         payload: { ...formData },
-      }, request)
+      })
 
       // Custom success messages based on form type
       let successMessage = 'Thank you for your interest! We\'ll be in touch soon.'

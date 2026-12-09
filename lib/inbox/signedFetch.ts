@@ -1,13 +1,9 @@
 import "server-only";
 import { createHmac } from "node:crypto";
+import { InboxDispatchError } from "@/lib/inbox/inboxError";
+import { toInboxContract, type InboxSubmission } from "@/lib/inbox/inboxContract";
 
-export interface InboxSubmission {
-  form_type: string;
-  submitter_email?: string;
-  submitter_name?: string;
-  priority?: "high" | "normal";
-  payload: Record<string, unknown>;
-}
+export type { InboxSubmission };
 
 export interface InboxResponse {
   ok: boolean;
@@ -30,33 +26,40 @@ export async function submitToInbox(
   const source = process.env.INBOX_SOURCE_SLUG;
 
   if (!url || !secret || !source) {
-    throw new Error(
-      "Missing Inbox env: INBOX_INGEST_URL, INBOX_INGEST_SECRET, INBOX_SOURCE_SLUG"
-    );
+    throw new InboxDispatchError("config");
   }
 
-  const body: InboxSubmission = {
+  // Shaped to the Inbox's schema here, once, so no caller can send an empty submitter_name
+  // or a malformed submitter_email, either of which loses the whole submission to a 400.
+  const body: InboxSubmission = toInboxContract({
     priority: "normal",
     ...submission,
-  };
+  });
   const rawBody = JSON.stringify(body);
   const { timestamp, signature } = signPayload(secret, rawBody);
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Witus-Source": source,
-      "X-Witus-Timestamp": timestamp,
-      "X-Witus-Signature": signature,
-    },
-    body: rawBody,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Witus-Source": source,
+        "X-Witus-Timestamp": timestamp,
+        "X-Witus-Signature": signature,
+      },
+      body: rawBody,
+      cache: "no-store",
+    });
+  } catch {
+    throw new InboxDispatchError("network");
+  }
 
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Inbox ingest failed: ${res.status} ${text}`);
+    // The status only. The body is not read into the error: whatever answered (the Inbox,
+    // or a proxy in front of it) could echo the request, and the message reaches log lines
+    // and the audit row.
+    throw new InboxDispatchError("http", res.status);
   }
 
   return (await res.json()) as InboxResponse;
