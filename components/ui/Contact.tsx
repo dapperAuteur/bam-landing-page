@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 import { ContactFormData, ContactFormResponse } from '../../types/contact'
 
@@ -322,6 +323,13 @@ function ContactInner() {
                 <p className="text-gray-600 mb-4">
                   Whether you need developer advocacy, professional voiceover, or strategic consulting,
                   I bring the same discipline and focus that drives my mission to become the world's fastest centenarian.
+                </p>
+                <p className="text-gray-600">
+                  Want me on your podcast, stream or event?{' '}
+                  <Link href="/speaking" className="text-blue-700 underline underline-offset-2 hover:text-blue-900">
+                    Send an invitation
+                  </Link>
+                  .
                 </p>
               </div>
             </div>

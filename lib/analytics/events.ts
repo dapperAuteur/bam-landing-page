@@ -42,7 +42,8 @@ export const EVENTS = {
   /** An explicit route view. capture_pageview is off — Next's client router would
    *  fire it once and then lie — so route changes are reported deliberately. */
   routeViewed: "route_viewed",
-  /** An intake form was accepted by the API. Carries `form` ("hire" | "partner").
+  /** An intake form was accepted by the API. Carries `form` ("hire" | "partner" |
+   *  "speaking").
    *  Fired on the success branch only, so it counts completions and not attempts —
    *  a reCAPTCHA rejection or a validation failure is deliberately not a submission. */
   formSubmitted: "form_submitted",
