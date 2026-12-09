@@ -154,7 +154,7 @@ export async function handleSpeakingRequest(
       form_type: SPEAKING_FORM_TYPE,
       submitter_email: payload.email,
       submitter_name: payload.name,
-      // High, so the Inbox texts BAM: invitations tend to come with a booking deadline.
+      // High, so the Inbox texts BAM about every invitation (BAM, 2026-12-08).
       priority: SPEAKING_INBOX_PRIORITY,
       payload,
     });

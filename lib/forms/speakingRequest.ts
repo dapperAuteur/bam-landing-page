@@ -17,9 +17,9 @@ export const SPEAKING_FORM_TYPE = "speaking-invite";
 export const SPEAKING_RECAPTCHA_ACTION = "speaking_submit";
 
 /**
- * The Inbox priority for these submissions. "high" makes the WitUS Inbox send its SMS alert
- * (witus-inbox app/api/ingest/route.ts texts BAM on every high-priority row), because an
- * invitation often has a booking deadline. Hire and partner stay "normal".
+ * The Inbox priority for these submissions (BAM, 2026-12-08). "high" makes the WitUS Inbox
+ * send its SMS alert: witus-inbox app/api/ingest/route.ts texts BAM on every high-priority
+ * row. Hire and partner stay "normal".
  */
 export const SPEAKING_INBOX_PRIORITY = "high" as const;
 
