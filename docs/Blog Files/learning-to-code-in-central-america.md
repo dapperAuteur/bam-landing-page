@@ -50,7 +50,7 @@ I still write technical documentation that way, and I write a lot of it. The hab
 
 ## Teach What You Know, within 30 days
 
-I was active in international freeCodeCamp chapters while I was living there. I am an admin of PhxJS, and I have led freeCodeCamp chapters in San Francisco, Phoenix, and Indianapolis, 100 or more active developers across them over the years.
+I was active in international freeCodeCamp chapters while I was living there. From 2016 to 2022 I was an admin of PhxJS and of the freeCodeCamp chapters in San Francisco, Phoenix, and Indianapolis, with 100 or more active developers across them.
 
 Out of that I built a model I called "Teach What You Know." The rule: every developer teaches the module they just cleared, within 30 days of clearing it.
 
