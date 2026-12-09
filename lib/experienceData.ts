@@ -51,7 +51,7 @@ export const experiences: Experience[] = [
   {
     id: 4,
     title: "Community Leader & Technical Educator",
-    company: "FreeCodeCamp",
+    company: "freeCodeCamp",
     type: "Community Leadership/Admin",
     description: "Managed multiple developer communities across San Francisco, Phoenix, and Indianapolis.",
     achievements: [

@@ -134,7 +134,7 @@ export default function SpeakingPage() {
             <p className="text-lg text-gray-700">
               I build and run the WitUS ecosystem on my own: more than 20 apps built around one
               sign-in, one inbox and one set of rules. I have worked in Developer Relations at
-              Dgraph, helped run JavaScript and FreeCodeCamp meetups in Phoenix, San Francisco and
+              Dgraph, helped run JavaScript and freeCodeCamp meetups in Phoenix, San Francisco and
               Indianapolis, and spent 25 years working on live sports broadcast crews.
             </p>
             <p className="text-lg text-gray-700 mt-4">

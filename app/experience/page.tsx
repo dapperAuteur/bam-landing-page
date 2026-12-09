@@ -9,11 +9,11 @@ import { getSkillsWithOverrides } from '@/lib/skillCategoryData'
 
 export const metadata: Metadata = {
   title: 'Experience | Brand Anthony McDonald - Developer Advocate & Brand Ambassador',
-  description: 'Developer Advocate and Brand Ambassador experience including Mux, Postman, FreeCodeCamp communities, and technical education.',
+  description: 'Developer Relations at Dgraph, freeCodeCamp and PhxJS community leadership, brand ambassador work and technical education.',
   alternates: { canonical: 'https://brandanthonymcdonald.com/experience' },
   openGraph: {
     title: 'Experience | Brand Anthony McDonald',
-    description: 'Developer Advocate and Brand Ambassador experience including Mux, Postman, FreeCodeCamp communities, and technical education.',
+    description: 'Developer Relations at Dgraph, freeCodeCamp and PhxJS community leadership, brand ambassador work and technical education.',
     url: 'https://brandanthonymcdonald.com/experience',
     siteName: 'Brand Anthony McDonald',
     type: 'profile',
