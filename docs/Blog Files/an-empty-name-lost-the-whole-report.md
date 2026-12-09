@@ -136,7 +136,7 @@ Three more differ only on length: the Inbox stops at 255 characters, and the ECS
 
 **What happens after a refusal is the real problem.** In most of these apps the person sees success, the app keeps its own copy, and the Inbox copy is gone. What differs is whether anyone could tell. Most log the status. A few log nothing: CentenarianOS's lead email sender has an empty catch, three waitlists (Centenarian Coach, Wanderlearn Field Reporter and the triage agent) throw the result away, and the two hand-written senders ignore the answer. Two apps can find their losses later, because their stored rows show whether the send went through: the Fitness Data Analytics Course page and Invest.WitUS.
 
-**The other fixes are started, not done.** Learn.WitUS's fix is live. My site's is on a branch waiting to merge. For every other app, the fix is one small branch each with the same pattern: the Inbox's own rules for name and email, blank fields left out, a refusal logged with its status and form type, and nothing dropped without a trace. RealEstate.WitUS and Stay.WitUS also need the standard sender. As I write this, those branches are open and none of them is merged.
+**The other fixes are started, not done.** Learn.WitUS's fix is live. My site's is on a branch waiting to merge. For fifteen of the other apps, the fix is one small branch each with the same pattern: the Inbox's own rules for name and email, blank fields left out, a refusal logged with its status and form type, and nothing dropped without a trace. RealEstate.WitUS and Stay.WitUS also need the standard sender. As I write this, all fifteen branches are pushed and none of them is merged.
 
 ## What I would carry
 
@@ -152,7 +152,7 @@ Three more differ only on length: the Inbox stops at 255 characters, and the ECS
 
 - **Live:** Learn.WitUS's fix, merged December 9, production deploy succeeded.
 - **Waiting to merge:** my site's fix, on the branch with the rest of its form fixes.
-- **Open:** one branch per remaining app, none merged. Until each one merges, the lists above still describe that app.
+- **Open:** fifteen branches, one per app, none merged. Until each one merges, the lists above still describe that app.
 - **Not counted:** how many submissions were lost. Each app's own copy is the place to count them, starting with Learn.WitUS's reports from accounts with an empty name.
 
 ## References
