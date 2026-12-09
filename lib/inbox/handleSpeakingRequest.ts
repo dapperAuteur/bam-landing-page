@@ -73,9 +73,10 @@ export async function handleSpeakingRequest(
     SPEAKING_RECAPTCHA_ACTION
   );
   if (!recaptcha.ok) {
+    // No `request` in any log here: the logger would add the visitor's IP address and user
+    // agent (shared rule: log identifiers such as form_type, never personal data).
     await Logger.warning(LogContext.SYSTEM, "speaking form: reCAPTCHA rejected", {
-      request,
-      metadata: { reason: recaptcha.reason, score: recaptcha.score },
+      metadata: { formType: SPEAKING_FORM_TYPE, reason: recaptcha.reason, score: recaptcha.score },
     });
     return NextResponse.json(
       { success: false, message: "Could not verify the request. Please reload and try again." },
@@ -90,8 +91,11 @@ export async function handleSpeakingRequest(
   const rateLimit = await checkFormRateLimit(ipAddress, sanitize(body.email).toLowerCase());
   if (rateLimit.isLimited) {
     await Logger.warning(LogContext.SYSTEM, "speaking form: rate limited", {
-      request,
-      metadata: { reason: rateLimit.reason, nextAllowedTime: rateLimit.nextAllowedTime },
+      metadata: {
+        formType: SPEAKING_FORM_TYPE,
+        reason: rateLimit.reason,
+        nextAllowedTime: rateLimit.nextAllowedTime,
+      },
     });
     return NextResponse.json(
       {
@@ -162,9 +166,9 @@ export async function handleSpeakingRequest(
   } catch (error) {
     audit.inboxStatus = "error";
     audit.inboxError = error instanceof Error ? error.message : String(error);
+    // The Inbox answers a refusal with `{"ok":false}` only, so the message holds no payload.
     await Logger.error(LogContext.SYSTEM, "speaking form: Inbox dispatch failed", {
-      request,
-      metadata: { error: audit.inboxError },
+      metadata: { formType: SPEAKING_FORM_TYPE, error: audit.inboxError },
     });
   }
 
@@ -173,9 +177,9 @@ export async function handleSpeakingRequest(
     const db = client.db("bam_portfolio");
     await db.collection("form_submissions").insertOne(audit);
   } catch (error) {
+    // The error name only: a driver error message can echo the document.
     await Logger.error(LogContext.SYSTEM, "speaking form: audit-log write failed", {
-      request,
-      metadata: { error: error instanceof Error ? error.name : "UnknownError" },
+      metadata: { formType: SPEAKING_FORM_TYPE, error: error instanceof Error ? error.name : "UnknownError" },
     });
   }
 
@@ -190,9 +194,9 @@ export async function handleSpeakingRequest(
     );
   }
 
-  // Log the Inbox id and form type only: no email, name or message text (shared DX rule).
+  // Log the Inbox id and form type only: no email, name or message text, and no `request`,
+  // so no IP address or user agent (shared DX rule).
   await Logger.info(LogContext.SYSTEM, "speaking form: submission accepted", {
-    request,
     metadata: { inboxId: audit.inboxId, formType: SPEAKING_FORM_TYPE },
   });
 
