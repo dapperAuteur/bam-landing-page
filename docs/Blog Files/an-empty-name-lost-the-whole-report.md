@@ -4,7 +4,7 @@ Title:   A Missing Name Is Fine. An Empty Name Lost the Whole Report.
 Slug:    an-empty-name-lost-the-whole-report
 Excerpt: My WitUS apps send their form submissions to one Inbox. It accepts a submission with no
          name and refuses one whose name is an empty string, and on Learn.WitUS every account
-         made from an email sign-in link has exactly that name. What the contract says, how it was
+         made from an email sign-in link starts with exactly that name. What the contract says, how it was
          found, the one-function fix, what a check of every other app found, and what I would
          change about contracts between my apps.
 Tags:    WitUS, Learn.WitUS, APIs, Validation, Zod, Better Auth, BrandAnthonyMcDonald.com
@@ -17,7 +17,7 @@ To my Inbox, a submission with no name and a submission whose name is blank are 
 
 My WitUS apps send their form submissions to one service, WitUS Inbox, where I read them. The Inbox checks each submission against a short schema. The name is optional. But if a name is there, it has to be at least one character long. An empty string is a name that is there and has no characters, so the Inbox refuses it, and the whole submission with it.
 
-On Learn.WitUS, my course platform, every account first made from an email sign-in link has exactly that name: an empty string. So when one of those learners reported a problem or sent a correction on one of my lessons, the copy meant for my Inbox was refused, every time. The learner saw a thank-you. The report stayed in Learn.WitUS's own tables. My Inbox never got it.
+On Learn.WitUS, my course platform, every account first made from an email sign-in link starts with exactly that name: an empty string. So when a learner who never set a name reported a problem or sent a correction on one of my lessons, the copy meant for my Inbox was refused, every time. The learner saw a thank-you. The report stayed in Learn.WitUS's own tables. My Inbox never got it.
 
 Here is what the contract says, how the problem was found, the fix, what a check of every other app turned up, and what I would change about how my apps agree with each other.
 
