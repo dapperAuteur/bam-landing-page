@@ -7,7 +7,10 @@
 //   node scripts/log-pii-redact.mjs --apply          # $unset those fields
 //   node scripts/log-pii-redact.mjs --ttl            # DRY RUN: the TTL indexes it would add
 //   node scripts/log-pii-redact.mjs --ttl --apply    # also add them (rows then expire)
-//   node scripts/log-pii-redact.mjs --ttl-days=30    # a different TTL than the 90-day default
+//   node scripts/log-pii-redact.mjs --ttl --ttl-days=30   # a different TTL (7 to 3650 days)
+//
+// Any other argument, --ttl-days without --ttl, or a --ttl-days that is not a whole number of
+// days in range stops the script before it connects, so a typo never writes or deletes.
 //
 // Redact, not delete: the rows keep their event, status, reason, form type and timestamp,
 // which the admin dashboards count (contact, guest-speaker and education stats, /admin/logs).
@@ -29,20 +32,31 @@ import {
   DATABASE,
   LOG_PII_FIELDS,
   SYSTEM_LOG_ERROR_FILTER,
-  RECOMMENDED_TTL_DAYS,
   TTL_COLLECTIONS,
   anyFieldFilter,
   unsetDoc,
   ttlIndex,
   ttlDays,
+  parseTtlArgs,
 } from './lib/log-pii-fields.mjs'
 
 config({ path: '.env.local' })
 config()
 
-const APPLY = process.argv.includes('--apply')
-const TTL = process.argv.includes('--ttl') || process.argv.some((arg) => arg.startsWith('--ttl-days='))
-const TTL_DAYS = Number((process.argv.find((arg) => arg.startsWith('--ttl-days=')) || '').slice('--ttl-days='.length)) || RECOMMENDED_TTL_DAYS
+const ARGS = process.argv.slice(2)
+const unknown = ARGS.filter((arg) => arg !== '--apply' && arg !== '--ttl' && !arg.startsWith('--ttl-days='))
+if (unknown.length > 0) {
+  console.error(`Unknown argument(s): ${unknown.join(' ')}. Use --apply, --ttl and --ttl-days=N only.`)
+  process.exit(1)
+}
+const ttlArgs = parseTtlArgs(ARGS)
+if (ttlArgs.error) {
+  console.error(ttlArgs.error)
+  process.exit(1)
+}
+const APPLY = ARGS.includes('--apply')
+const TTL = ttlArgs.ttl
+const TTL_DAYS = ttlArgs.days
 
 async function main() {
   const uri = process.env.MONGODB_URI

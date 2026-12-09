@@ -7,6 +7,7 @@ import {
   unsetDoc,
   ttlIndex,
   ttlDays,
+  parseTtlArgs,
 } from "../../scripts/lib/log-pii-fields.mjs";
 
 /**
@@ -51,6 +52,30 @@ describe("LOG_PII_FIELDS", () => {
     expect(LOG_PII_FIELDS.contact_logs).toContain("formData.email");
     expect(LOG_PII_FIELDS.education_logs).toContain("formData.email");
     expect(LOG_PII_FIELDS.system_logs).toEqual(expect.arrayContaining(["metadata.email", "metadata.userEmail"]));
+    // authLogger's sign-in events copied the email into the analytics event's properties.
+    expect(LOG_PII_FIELDS.analytics_events).toContain("properties.email");
+  });
+
+  it("removes the guest-speaker body and the analytics properties the failure lines copied", () => {
+    // 4e88cee to cc86e0c: a submission missing a required field logged the whole request body.
+    expect(LOG_PII_FIELDS.guest_speaker_logs).toContain("metadata.body");
+    // AnalyticsLogger logged { error, properties } to system_logs when its own write failed.
+    expect(LOG_PII_FIELDS.system_logs).toEqual(
+      expect.arrayContaining([
+        "metadata.properties.email",
+        "metadata.properties.clientEmail",
+        "metadata.properties.ipAddress",
+        "metadata.properties.userAgent",
+      ])
+    );
+  });
+
+  it("never lists one path inside another, which $unset would refuse", () => {
+    for (const fields of Object.values(LOG_PII_FIELDS)) {
+      for (const a of fields) {
+        for (const b of fields) if (a !== b) expect(b.startsWith(`${a}.`)).toBe(false);
+      }
+    }
   });
 
   it("never removes a field the dashboards count", () => {
@@ -84,5 +109,28 @@ describe("helpers", () => {
     expect(ttlDays({ expireAfterSeconds: 90 * 86400 })).toBe(90);
     expect(ttlDays({ name: "_id_" })).toBeNull();
     expect(TTL_COLLECTIONS).not.toContain("analytics_events");
+  });
+});
+
+describe("parseTtlArgs", () => {
+  it("adds no TTL unless --ttl is given", () => {
+    expect(parseTtlArgs([])).toEqual({ ttl: false });
+    expect(parseTtlArgs(["--apply"])).toEqual({ ttl: false });
+  });
+
+  it("uses 90 days with --ttl alone, and a whole number of days with --ttl-days", () => {
+    expect(parseTtlArgs(["--ttl"])).toEqual({ ttl: true, days: 90 });
+    expect(parseTtlArgs(["--ttl", "--ttl-days=30", "--apply"])).toEqual({ ttl: true, days: 30 });
+  });
+
+  it("refuses --ttl-days without --ttl, so --apply --ttl-days=N cannot delete rows by itself", () => {
+    expect(parseTtlArgs(["--apply", "--ttl-days=30"]).error).toMatch(/needs --ttl/);
+  });
+
+  it("refuses a TTL that is not a whole number of days in range, instead of a default or a near-zero TTL", () => {
+    for (const bad of ["0", "0.5", "1e-9", "-5", "abc", "", "3", "99999"]) {
+      expect(parseTtlArgs(["--ttl", `--ttl-days=${bad}`]).error).toBeDefined();
+    }
+    expect(parseTtlArgs(["--ttl", "--ttl-days=30", "--ttl-days=60"]).error).toBeDefined();
   });
 });
