@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { maskEmails } from '@/lib/logging/redact'
 import {
   getProposalSharedTemplate,
   getProposalUpdatedTemplate,
@@ -26,7 +27,8 @@ function createTransporter() {
 async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
   // Skip if SMTP not configured
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.warn('SMTP not configured, skipping email to:', to)
+    // No recipient address in the log line (shared rule: no emails in logs).
+    console.warn('SMTP not configured, skipping email:', subject)
     return false
   }
 
@@ -40,7 +42,8 @@ async function sendEmail(to: string, subject: string, html: string): Promise<boo
     })
     return true
   } catch (error) {
-    console.error('Failed to send email:', error)
+    // SMTP errors can quote the recipient; mask addresses and keep the rest for diagnosis.
+    console.error('Failed to send email:', error instanceof Error ? maskEmails(error.message) : 'UnknownError')
     return false
   }
 }

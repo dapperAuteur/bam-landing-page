@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth/authOptions'
 import clientPromise from '@/lib/db/mongodb'
 import { sendGalleryShareEmail } from '@/lib/email/email-service'
 import { submitToInbox } from '@/lib/inbox/signedFetch'
+import { inboxFailureLog } from '@/lib/inbox/inboxError'
 import type { ClientGallery } from '@/types/client-gallery'
 
 export const dynamic = 'force-dynamic'
@@ -72,7 +73,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
     })
     inboxLogged = res.ok
   } catch (err) {
-    console.error('[gallery-share] Inbox log failed:', err instanceof Error ? err.message : err)
+    // The form type and the Inbox's HTTP status, never the response body or the client's email.
+    console.error('[gallery-share] Inbox log failed:', inboxFailureLog('gallery-shared', err))
   }
 
   // 3) Stamp the share on the gallery for the admin UI.
