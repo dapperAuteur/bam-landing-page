@@ -62,7 +62,7 @@ Each row is the first commit that wrote it, found in the git history.
 | The admin sign-in code | my admin email on each session check, and the email sent to an older sign-in route the login page no longer uses | September 7, 2025 |
 | The education forms' log (the Corvids, Better Vice Club and ElementaryMBA forms) | name, email, school, district, city, state, country, IP address, user agent | August 26, 2025 |
 | The guest speaker form's log | name, email, IP address, user agent, and until May 20, 2026 the whole form when a required field was missing | January 15, 2026 |
-| The client portal's analytics | the viewer's IP address and user agent | February 28, 2026 |
+| The client portal's analytics | the viewer's IP address and user agent on each view, the client's email on every event, and the client's note on a proposal response | February 28, 2026 |
 | The workout feedback form's log | email when given, IP address | March 2, 2026 |
 | The hire and partner forms | email on the accepted line, IP address and user agent on every line | April 27, 2026 |
 | Inbox failure lines for the contact, education and guest speaker forms and the client galleries | IP address and user agent | May 20, 2026 |
@@ -95,8 +95,9 @@ The fix came in two passes.
 - **A last-line guard on every log row.** Before a row is written, keys that name personal data (email, name, phone, message, notes, IP address, user agent, payload and similar) are dropped at any depth, and anything shaped like an email address in the message or a string value is masked. It is there for the next slip, not instead of fixing the call sites, which were fixed too.
 - **Rate limits count submissions, not logs.** The contact, education and guest speaker forms now count their submission rows, which already keep the IP address and email the limit needs. The logs no longer have a reason to hold either.
 - **An Inbox failure logs the form type and the HTTP status.** On a failure, the code no longer reads the Inbox's response body, which used to be pasted into the failure message. The real Inbox answers a refusal with `{ok:false}` and nothing more, so the risk was whatever else might answer at that address.
+- **Client portal events say which project, not who.** Every client portal event stored the client's email, and a proposal response also stored the client's note. One of the routes that records these events has no sign-in check, so it stored whatever email a request named. The events now keep the project id, and a project has one client, so nothing is lost.
 - **The smaller leaks are gone:** the recipient address in the mail service's console line, the password length and hash prefix, and an unused function that searched the logs by email and IP address.
-- **The tests read the stored row.** The new logging test writes through the real loggers with the database mocked and checks what would have been saved, not what the call site passed, and the form tests check every log level. The suite on that branch is 342 tests in 26 files, and 36 of the new or changed tests fail on the old code.
+- **The tests read the stored row.** The new logging test writes through the real loggers with the database mocked and checks what would have been saved, not what the call site passed, and the form tests check every log level. The suite on that branch is 344 tests in 26 files. With the old code put back under the new tests, 39 of them fail.
 
 ## The rows already written
 
@@ -115,16 +116,15 @@ Claude has not run either script against production. They were tested against a 
 After both passes and the cleanup, this is what stays:
 
 - **Every form's submission row keeps the IP address,** for the rate limiter, with no expiry, and every form but guest speaker also keeps the user agent. The guest speaker rows now store the IP address on purpose, for their limit. A retention rule for submission rows is a recommendation, not a change.
-- **The client portal's analytics still record the client's email** with each proposal view.
 - **The privacy policy in the site's repository** lists name, email address and message as what the contact form collects. It doesn't mention IP addresses or say how long logs are kept. Whether to add a line is on the cleanup task.
 
 ## Other fixes from the same two days
 
 The reviews found more than the logging, and the same branches fixed it.
 
-- **The email check matches the Inbox.** The site accepted any address shaped like text, an at sign, text, a dot and text. The Inbox checks with a stricter pattern. So an address like `name@example.c` passed the site, failed at the Inbox, and the visitor got an error while the request never reached my Inbox. Every form now uses one shared module with the Inbox's own pattern (hire, partner, `/intake` and `/speaking` in the first pass, the rest in the second), compared against the Inbox's checker on 200,000 generated inputs with no differences. A bad address now gets an error next to the field. The guest speaker form had no email check at all.
+- **The email check matches the Inbox.** The site accepted any address shaped like text, an at sign, text, a dot and text. The Inbox checks with a stricter pattern. So an address like `name@example.c` passed the site and failed at the Inbox. On the hire, partner and `/intake` forms the visitor got an error; on the contact and education forms the visitor got a thank-you. Either way the request never reached my Inbox. Every form now uses one shared module with the Inbox's own pattern (hire, partner, `/intake` and `/speaking` in the first pass, the rest in the second), compared against the Inbox's checker on 200,000 generated inputs with no differences. A bad address now gets an error next to the field. The guest speaker form had no email check at all.
 - **A rate limit that never fired.** The per-email limit counted the address as typed, but the stored row had `<` and `>` stripped out. For an address with either character, the count never matched its own earlier rows, so the per-email limit never fired for it. The IP limits still applied. Each field is now cleaned once, and the limit, the validation, the stored row and the Inbox all use that same value.
-- **Validation checks the cleaned value.** A name typed as `<<` passed a two-character minimum and then reached the Inbox empty. A request body that wasn't an object, or a field that wasn't text, crashed the handler with a 500; it is now a 400 with a reason. (The Inbox's rule on blank names has its own post.)
+- **Validation checks the cleaned value.** A name typed as `<<` passed a two-character minimum and then reached the Inbox empty. A request body that wasn't an object, or a field that wasn't text, crashed the handler with a 500; it is now a 400 with a reason. (The Inbox's rule on blank names has [its own post](/blog/an-empty-name-lost-the-whole-report).)
 - **The contact form's own default was rejected.** Its default service, "Developer Relations," was missing from the server's list since February 28, 2026, so a visitor who kept the default got "Please select a valid service type." One shared list now feeds the form and the server. This is in the second pass.
 - **Speaking requests come in at high priority.** They reach the Inbox marked high, so it texts me; hire and partner stay normal. The page promises a reply within two business days, from one value the page, the form and the confirmation share. It also names where I take unpaid appearances: schools, public libraries, museums, nonprofits and free community meetups with no ticket price.
 - **The footer and the dashes.** The footer's hours line becomes "Monday to Saturday, by appointment · Closed Sunday," and 76 more en and em dashes in 71 strings of visible copy are gone.
