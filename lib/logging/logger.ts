@@ -214,8 +214,12 @@ export class AnalyticsLogger {
       properties = JSON.parse(JSON.stringify(properties));
     } catch (e) {
       /* Ignore sanitization errors */
-      console.error("Failed to sanitize metadata:", e);
+      console.error("Failed to sanitize metadata:", e instanceof Error ? e.name : "UnknownError");
     }
+
+    // The same guard as every log row: no personal-data keys, no email addresses, in the
+    // stored event either (analytics_events), not only in its system_logs line.
+    properties = redactLogMetadata(properties);
 
     // First log through the main logger for operational visibility: the event type and the
     // non-personal properties only (the logger drops emails, names and notes).

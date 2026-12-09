@@ -16,34 +16,30 @@ export const PortalEventType = {
 
 export type PortalEventTypeValue = typeof PortalEventType[keyof typeof PortalEventType]
 
-// No `request`: until 2026-12-09 a portal view stored the viewer's IP address and user agent
-// with the event.
-export async function trackPortalView(projectId: string, clientEmail: string): Promise<void> {
+// Portal events carry the project id and what happened, never who: a project has one client of
+// record (client_projects.clientEmail), so the id already says whose portal it was. Until
+// 2026-12-09 these events also stored the client's email (and a portal view the viewer's IP
+// address and user agent), and /api/client-portal/[projectId]/analytics, which has no sign-in
+// check, stored whatever clientEmail its request body named.
+
+export async function trackPortalView(projectId: string): Promise<void> {
   await AnalyticsLogger.trackEvent({
     eventType: PortalEventType.PROPOSAL_VIEWED,
-    properties: { projectId, clientEmail }
+    properties: { projectId }
   })
 }
 
-export async function trackSectionView(
-  projectId: string,
-  sectionId: string,
-  clientEmail?: string
-): Promise<void> {
+export async function trackSectionView(projectId: string, sectionId: string): Promise<void> {
   await AnalyticsLogger.trackEvent({
     eventType: PortalEventType.PROPOSAL_SECTION_VIEWED,
-    properties: { projectId, sectionId, clientEmail }
+    properties: { projectId, sectionId }
   })
 }
 
-export async function trackTimeSpent(
-  projectId: string,
-  durationSeconds: number,
-  clientEmail?: string
-): Promise<void> {
+export async function trackTimeSpent(projectId: string, durationSeconds: number): Promise<void> {
   await AnalyticsLogger.trackEvent({
     eventType: PortalEventType.PROPOSAL_TIME_SPENT,
-    properties: { projectId, durationSeconds, clientEmail }
+    properties: { projectId, durationSeconds }
   })
 }
 
@@ -69,12 +65,8 @@ export async function trackMediaDownload(
   })
 }
 
-export async function trackProposalResponse(
-  projectId: string,
-  status: string,
-  clientEmail: string,
-  note?: string
-): Promise<void> {
+/** The client's decision only; their note stays on the project, not in the analytics. */
+export async function trackProposalResponse(projectId: string, status: string): Promise<void> {
   const eventType = status === 'approved'
     ? PortalEventType.PROPOSAL_APPROVED
     : status === 'rejected'
@@ -83,17 +75,13 @@ export async function trackProposalResponse(
 
   await AnalyticsLogger.trackEvent({
     eventType,
-    properties: { projectId, clientEmail, note }
+    properties: { projectId }
   })
 }
 
-export async function trackProposalShared(
-  projectId: string,
-  clientEmail: string,
-  portalUrl: string
-): Promise<void> {
+export async function trackProposalShared(projectId: string, portalUrl: string): Promise<void> {
   await AnalyticsLogger.trackEvent({
     eventType: PortalEventType.PROPOSAL_SHARED,
-    properties: { projectId, clientEmail, portalUrl }
+    properties: { projectId, portalUrl }
   })
 }

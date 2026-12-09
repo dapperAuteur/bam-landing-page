@@ -62,7 +62,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     }
 
     // Track analytics (non-blocking)
-    trackPortalView(params.projectId, project.clientEmail || '').catch(() => {})
+    trackPortalView(params.projectId).catch(() => {})
 
     return NextResponse.json({ project: sanitizeProject(project), authenticated: true })
   } catch (error) {

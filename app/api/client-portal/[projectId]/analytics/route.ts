@@ -27,10 +27,12 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
 
     switch (event) {
       case PortalEventType.PROPOSAL_SECTION_VIEWED:
-        await trackSectionView(projectId, properties?.sectionId, properties?.clientEmail)
+        // No clientEmail from the body: this route has no sign-in check, so it would store
+        // whatever address a caller named.
+        await trackSectionView(projectId, properties?.sectionId)
         break
       case PortalEventType.PROPOSAL_TIME_SPENT:
-        await trackTimeSpent(projectId, properties?.durationSeconds, properties?.clientEmail)
+        await trackTimeSpent(projectId, properties?.durationSeconds)
         break
       case PortalEventType.MEDIA_VIEWED:
         await trackMediaView(projectId, properties?.mediaId, properties?.mediaType)

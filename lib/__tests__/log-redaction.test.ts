@@ -26,7 +26,14 @@ vi.mock("@/lib/db/mongodb", () => ({
   }),
 }));
 
-import { Logger, LogContext } from "../logging/logger";
+import { Logger, LogContext, AnalyticsLogger } from "../logging/logger";
+import {
+  PortalEventType,
+  trackPortalView,
+  trackProposalResponse,
+  trackProposalShared,
+  trackSectionView,
+} from "../analytics/portal-analytics";
 import { Logger as AppLogger, LogContext as AppLogContext } from "../logging/app-logger";
 import { logAuthEvent } from "../logging/authLogger";
 import { AuthEventType } from "../../models/AuthLog";
@@ -139,6 +146,40 @@ describe("logAuthEvent", () => {
     expect(authRow).not.toHaveProperty("email");
     expect(authRow).not.toHaveProperty("ipAddress");
     expect(authRow).not.toHaveProperty("userAgent");
+    expectNoVisitorData();
+  });
+});
+
+describe("portal analytics (analytics_events)", () => {
+  it("stores the project id and what happened, never the client's email or note", async () => {
+    await trackPortalView("proj-1");
+    await trackSectionView("proj-1", "pricing");
+    await trackProposalShared("proj-1", "https://brandanthonymcdonald.com/portal/proj-1");
+    await trackProposalResponse("proj-1", "approved");
+    const events = inserted.filter((row) => row.collection === "analytics_events");
+    expect(events.map((row) => row.doc.eventType)).toEqual([
+      PortalEventType.PROPOSAL_VIEWED,
+      PortalEventType.PROPOSAL_SECTION_VIEWED,
+      PortalEventType.PROPOSAL_SHARED,
+      PortalEventType.PROPOSAL_APPROVED,
+    ]);
+    for (const row of events) {
+      const properties = row.doc.properties as Record<string, unknown>;
+      expect(properties.projectId).toBe("proj-1");
+      expect(properties).not.toHaveProperty("clientEmail");
+      expect(properties).not.toHaveProperty("note");
+    }
+    expect((events[1].doc.properties as Record<string, unknown>).sectionId).toBe("pricing");
+  });
+
+  it("drops personal keys and masks emails in any event's stored properties", async () => {
+    await AnalyticsLogger.trackEvent({
+      eventType: "proposal_comment",
+      properties: { projectId: "proj-1", clientEmail: VISITOR.email, label: `from ${VISITOR.email}` },
+    });
+    const event = inserted.find((row) => row.collection === "analytics_events")?.doc;
+    expect(event?.properties).toMatchObject({ projectId: "proj-1", label: "from [email]" });
+    expect(event?.properties).not.toHaveProperty("clientEmail");
     expectNoVisitorData();
   });
 });
