@@ -21,7 +21,7 @@ interface InboxSubmissionArg {
   payload: Record<string, unknown>;
 }
 
-const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo } = vi.hoisted(
+const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo, logWarning, logError } = vi.hoisted(
   () => {
     const state = {
       recaptcha: { ok: true, score: 0.9 } as { ok: boolean; score?: number; reason?: string },
@@ -43,10 +43,15 @@ const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, lo
     const insertOne = vi.fn<(doc: Record<string, unknown>) => Promise<{ acknowledged: boolean }>>(
       async () => ({ acknowledged: true })
     );
-    const logInfo = vi.fn<
-      (context: string, message: string, options?: { metadata?: unknown }) => Promise<null>
-    >(async () => null);
-    return { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo };
+    type LogFn = (
+      context: string,
+      message: string,
+      options?: { metadata?: unknown; request?: unknown }
+    ) => Promise<null>;
+    const logInfo = vi.fn<LogFn>(async () => null);
+    const logWarning = vi.fn<LogFn>(async () => null);
+    const logError = vi.fn<LogFn>(async () => null);
+    return { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, logInfo, logWarning, logError };
   }
 );
 
@@ -60,8 +65,8 @@ vi.mock("@/lib/logging/logger", () => ({
   LogContext: { SYSTEM: "system" },
   Logger: {
     info: logInfo,
-    warning: vi.fn(async () => null),
-    error: vi.fn(async () => null),
+    warning: logWarning,
+    error: logError,
   },
 }));
 
@@ -92,7 +97,11 @@ const VALID = {
 function post(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/forms/speaking", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": "203.0.113.7",
+      "user-agent": "vitest-agent",
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -106,7 +115,22 @@ beforeEach(() => {
   submitToInbox.mockClear();
   insertOne.mockClear();
   logInfo.mockClear();
+  logWarning.mockClear();
+  logError.mockClear();
 });
+
+/**
+ * No log line on this path, at any level, may carry personal data: no email, name or
+ * message, and no `request`, which would make the logger record the IP address and user agent.
+ */
+function expectNoPersonalDataLogged() {
+  const calls = [...logInfo.mock.calls, ...logWarning.mock.calls, ...logError.mock.calls];
+  for (const [, , options] of calls) expect(options).not.toHaveProperty("request");
+  const logged = JSON.stringify(calls);
+  for (const personal of ["sam@example.com", "Sam@Example.com", "Sam Host", "talk about evals", "203.0.113.7", "vitest-agent"]) {
+    expect(logged).not.toContain(personal);
+  }
+}
 
 describe("POST /api/forms/speaking", () => {
   it("sends a valid request to the Inbox tagged speaking-invite", async () => {
@@ -167,12 +191,34 @@ describe("POST /api/forms/speaking", () => {
     expect(audit.submittedAt).toBeInstanceOf(Date);
   });
 
-  it("does not log the visitor's email, name or message", async () => {
+  it("does not log the visitor's email, name, message, IP address or user agent", async () => {
     await POST(post(VALID));
-    const logged = JSON.stringify(logInfo.mock.calls.map((call) => [call[1], call[2]?.metadata]));
-    expect(logged).not.toContain("sam@example.com");
-    expect(logged).not.toContain("Sam Host");
-    expect(logged).not.toContain("talk about evals");
+    expect(logInfo).toHaveBeenCalledTimes(1);
+    expect(logInfo.mock.calls[0][2]?.metadata).toEqual({ inboxId: "inbox-123", formType: "speaking-invite" });
+    expectNoPersonalDataLogged();
+  });
+
+  it("logs no personal data on the reCAPTCHA, rate-limit and failure paths either", async () => {
+    state.recaptcha = { ok: false, reason: "low-score", score: 0.1 };
+    await POST(post(VALID));
+    state.recaptcha = { ok: true, score: 0.9 };
+    state.rateLimited = true;
+    await POST(post(VALID));
+    state.rateLimited = false;
+    state.inboxFails = true;
+    insertOne.mockImplementationOnce(async () => {
+      const error = new Error('E11000 duplicate key { payload.email: "sam@example.com" }');
+      error.name = "MongoServerError";
+      throw error;
+    });
+    await POST(post(VALID));
+    expect(logWarning).toHaveBeenCalledTimes(2);
+    expect(logError).toHaveBeenCalledTimes(2);
+    expect(logError.mock.calls[1][2]?.metadata).toEqual({
+      formType: "speaking-invite",
+      error: "MongoServerError",
+    });
+    expectNoPersonalDataLogged();
   });
 
   it("rejects a failed reCAPTCHA before any other work", async () => {
