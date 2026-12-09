@@ -59,10 +59,9 @@ Each row is the first commit that wrote it, found in the git history.
 |---|---|---|
 | The system log, on any line given the request | IP address and user agent | August 19, 2025 |
 | The contact form's log | name, email, IP address, user agent | August 19, 2025 |
-| The admin sign-in code | the email typed on each sign-in attempt, and my admin email on each check | August 19, 2025 (some lines September 7, 2025) |
-| The sign-in log | email, IP address, user agent | August 23, 2025 |
+| The admin sign-in code | my admin email on each session check, and the email sent to an older sign-in route the login page no longer uses | September 7, 2025 |
 | The education forms' log (the Corvids, Better Vice Club and ElementaryMBA forms) | name, email, school, district, city, state, country, IP address, user agent | August 26, 2025 |
-| The guest speaker form's log | name, email, IP address (user agent from May 20, 2026) | January 15, 2026 |
+| The guest speaker form's log | name, email, IP address, user agent, and until May 20, 2026 the whole form when a required field was missing | January 15, 2026 |
 | The client portal's analytics | the viewer's IP address and user agent | February 28, 2026 |
 | The workout feedback form's log | email when given, IP address | March 2, 2026 |
 | The hire and partner forms | email on the accepted line, IP address and user agent on every line | April 27, 2026 |
@@ -70,7 +69,7 @@ Each row is the first commit that wrote it, found in the git history.
 | The `/intake` survey | email, IP address, user agent | May 25, 2026 |
 | The `/speaking` page | IP address and user agent | December 8, 2026 |
 
-Two smaller things turned up in the same search. The email service printed the recipient's address to the server console when mail was not configured. And the sign-in code logged the length of each password typed, and one debug line logged the first ten characters of the stored password hash. Neither is a password, and neither belonged in a log.
+Two smaller things turned up in the same search. The email service printed the recipient's address to the server console when mail was not configured. And an older sign-in route that the login page no longer calls logged the length of each password sent to it, and one debug line, skipped in production, logged the first ten characters of the stored password hash. Neither is a password, and neither belonged in a log.
 
 ## Why it lasted
 
@@ -95,7 +94,7 @@ The fix came in two passes.
 - **The logger can't take a request.** The main logger, the analytics logger and the sign-in logger no longer accept one. If an old call site still passes it, it is dropped, never stored.
 - **A last-line guard on every log row.** Before a row is written, keys that name personal data (email, name, phone, message, notes, IP address, user agent, payload and similar) are dropped at any depth, and anything shaped like an email address in the message or a string value is masked. It is there for the next slip, not instead of fixing the call sites, which were fixed too.
 - **Rate limits count submissions, not logs.** The contact, education and guest speaker forms now count their submission rows, which already keep the IP address and email the limit needs. The logs no longer have a reason to hold either.
-- **An Inbox failure logs the form type and the HTTP status.** The code no longer reads the Inbox's response body, which used to be pasted into the failure message. The real Inbox answers a refusal with `{ok:false}` and nothing more, so the risk was whatever else might answer at that address.
+- **An Inbox failure logs the form type and the HTTP status.** On a failure, the code no longer reads the Inbox's response body, which used to be pasted into the failure message. The real Inbox answers a refusal with `{ok:false}` and nothing more, so the risk was whatever else might answer at that address.
 - **The smaller leaks are gone:** the recipient address in the mail service's console line, the password length and hash prefix, and an unused function that searched the logs by email and IP address.
 - **The tests read the stored row.** The new logging test writes through the real loggers with the database mocked and checks what would have been saved, not what the call site passed, and the form tests check every log level. The suite on that branch is 342 tests in 26 files, and 36 of the new or changed tests fail on the old code.
 
@@ -115,7 +114,7 @@ Claude has not run either script against production. They were tested against a 
 
 After both passes and the cleanup, this is what stays:
 
-- **Every form's submission row keeps the IP address and user agent,** for the rate limiter, with no expiry. The guest speaker rows now store the IP address on purpose, for their limit. A retention rule for submission rows is a recommendation, not a change.
+- **Every form's submission row keeps the IP address,** for the rate limiter, with no expiry, and every form but guest speaker also keeps the user agent. The guest speaker rows now store the IP address on purpose, for their limit. A retention rule for submission rows is a recommendation, not a change.
 - **The client portal's analytics still record the client's email** with each proposal view.
 - **The privacy policy in the site's repository** lists name, email address and message as what the contact form collects. It doesn't mention IP addresses or say how long logs are kept. Whether to add a line is on the cleanup task.
 
@@ -129,9 +128,9 @@ The reviews found more than the logging, and the same branches fixed it.
 - **The contact form's own default was rejected.** Its default service, "Developer Relations," was missing from the server's list since February 28, 2026, so a visitor who kept the default got "Please select a valid service type." One shared list now feeds the form and the server. This is in the second pass.
 - **Speaking requests come in at high priority.** They reach the Inbox marked high, so it texts me; hire and partner stay normal. The page promises a reply within two business days, from one value the page, the form and the confirmation share. It also names where I take unpaid appearances: schools, public libraries, museums, nonprofits and free community meetups with no ticket price.
 - **The footer and the dashes.** The footer's hours line becomes "Monday to Saturday, by appointment · Closed Sunday," and 76 more en and em dashes in 71 strings of visible copy are gone.
-- **The `/learn` courses are marked Live.** Two courses still said "Coming soon" with ship dates of June 10, 2026 and late July 2026, both past. Their material is public in their repositories, so both are now Live and linked, with a note that the videos are not recorded yet. A test keeps ship dates from coming back.
+- **The `/learn` courses are marked Live.** Two courses still said "Coming soon" with ship dates of June 10, 2026 and late July 2026, both past. Their material is public in their repositories, so both are now Live and linked, each with a note that its videos aren't finished. A test keeps ship dates from coming back.
 - **Names match my record.** freeCodeCamp is spelled its own way. The `/experience` description named two companies that are not in my verified work record, and now names only what is. On a branch waiting to merge, my past role at Dgraph reads Developer Relations, the title on the record, instead of Developer Advocate.
-- **On Better Vice Club and Learn.WitUS, a help lines page.** `/support` lists help lines, treatment finders and peer support, each linked to the organization's own site. Its text buttons now fill in the keyword each organization asks for: HOME to Crisis Text Line, CONNECT to Kids Help Phone, SHOUT to Shout, HELLO to Text About It, and AYUDA to the Spanish lines of 988 and Crisis Text Line. Lines with no keyword, such as 988 in English and the Veterans Crisis Line, stay plain, and SAMHSA's keyword is your own ZIP code, so it isn't filled in. A check on my phone found Shout's button opened an empty message; it now copies Shout's own link exactly. That work is on Learn.WitUS's main branch.
+- **On Better Vice Club and Learn.WitUS, a help lines page.** `/support` lists help lines, treatment finders and peer support, each linked to the organization's own site. Its text buttons now fill in the keyword each organization asks for: HOME to Crisis Text Line, CONNECT to Kids Help Phone (PARLER for its French line), SHOUT to Shout, HELLO to Text About It, and AYUDA to the Spanish lines of 988 and Crisis Text Line. Lines with no keyword, such as 988 in English and the Veterans Crisis Line, stay plain, and SAMHSA's keyword is your own ZIP code, so it isn't filled in. A check on my phone found Shout's button opened an empty message; it now copies Shout's own link exactly. That work is on Learn.WitUS's main branch.
 
 ## Where it stands (December 9, 2026)
 
