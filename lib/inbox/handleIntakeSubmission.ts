@@ -3,22 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/db/mongodb";
 import { Logger, LogContext } from "@/lib/logging/logger";
 import { getClientIp, isValidEmail } from "@/lib/utils/client";
+import { cleanText, normalizeEmail } from "@/lib/forms/inboxFields";
 import { verifyRecaptcha } from "@/lib/recaptcha/verify";
 import { checkFormRateLimit } from "@/lib/inbox/formRateLimit";
 import { submitToInbox } from "@/lib/inbox/signedFetch";
 
 export type IntakeFormType = "hire" | "partner";
 
+/** The fields the hire and partner forms post. Every value arrives as untrusted input. */
 export interface IntakeFormBody {
-  name?: string;
-  email?: string;
-  roleOrTitle?: string;
-  company?: string;
-  link?: string;
-  message?: string;
-  utm_source?: string;
-  utm_campaign?: string;
-  recaptchaToken?: string;
+  name?: unknown;
+  email?: unknown;
+  roleOrTitle?: unknown;
+  company?: unknown;
+  link?: unknown;
+  message?: unknown;
+  utm_source?: unknown;
+  utm_campaign?: unknown;
+  recaptchaToken?: unknown;
 }
 
 export interface IntakeRouteResponse {
@@ -36,43 +38,73 @@ const FIELD_LIMITS = {
   message: { min: 10, max: 4000 },
 } as const;
 
-function sanitize(input: string): string {
-  return input.trim().replace(/[<>]/g, "");
+/**
+ * The values the server stores and sends to the Inbox: cleaned (trimmed, `<` and `>`
+ * removed) and, for the email, lowercased. Built once, before the rate limit, so the
+ * limiter, the validation, the audit row and the Inbox all see the same strings.
+ */
+// A type alias, not an interface, so it fits the Record<string, unknown> payload slots.
+type IntakeFields = {
+  name: string;
+  email: string;
+  role_or_title: string;
+  company: string;
+  link: string;
+  message: string;
+  source: string;
+  campaign: string;
+};
+
+function cleanFields(body: IntakeFormBody): IntakeFields {
+  return {
+    name: cleanText(body.name),
+    email: normalizeEmail(body.email),
+    role_or_title: cleanText(body.roleOrTitle),
+    company: cleanText(body.company),
+    link: cleanText(body.link),
+    message: cleanText(body.message),
+    source: cleanText(body.utm_source),
+    campaign: cleanText(body.utm_campaign),
+  };
 }
 
-function validate(body: IntakeFormBody): {
+/**
+ * Validate the cleaned values, not the raw text: a name typed as "<<<" is three characters
+ * raw but empty once cleaned, and the Inbox refuses an empty `submitter_name`. Errors are
+ * keyed by the form's field names so the page can show each one next to its field.
+ */
+function validate(fields: IntakeFields): {
   ok: boolean;
   errors: Record<string, string>;
 } {
   const errors: Record<string, string> = {};
 
-  const name = (body.name || "").trim();
-  if (name.length < FIELD_LIMITS.name.min) errors.name = "Name is required (min 2 characters).";
-  if (name.length > FIELD_LIMITS.name.max) errors.name = `Name cannot exceed ${FIELD_LIMITS.name.max} characters.`;
+  if (fields.name.length < FIELD_LIMITS.name.min) errors.name = "Name is required (min 2 characters).";
+  else if (fields.name.length > FIELD_LIMITS.name.max)
+    errors.name = `Name cannot exceed ${FIELD_LIMITS.name.max} characters.`;
 
-  const email = (body.email || "").trim();
-  if (!email) errors.email = "Email is required.";
-  else if (!isValidEmail(email)) errors.email = "Please enter a valid email address.";
-  else if (email.length > FIELD_LIMITS.email.max) errors.email = "Email is too long.";
+  if (!fields.email) errors.email = "Email is required.";
+  else if (fields.email.length > FIELD_LIMITS.email.max) errors.email = "Email is too long.";
+  // The Inbox's own email check, so nothing passes here and then fails there with a 502.
+  else if (!isValidEmail(fields.email)) errors.email = "Please enter a valid email address.";
 
-  const message = (body.message || "").trim();
-  if (message.length < FIELD_LIMITS.message.min) errors.message = `Please provide at least ${FIELD_LIMITS.message.min} characters.`;
-  if (message.length > FIELD_LIMITS.message.max) errors.message = `Message cannot exceed ${FIELD_LIMITS.message.max} characters.`;
+  if (fields.message.length < FIELD_LIMITS.message.min)
+    errors.message = `Please provide at least ${FIELD_LIMITS.message.min} characters.`;
+  else if (fields.message.length > FIELD_LIMITS.message.max)
+    errors.message = `Message cannot exceed ${FIELD_LIMITS.message.max} characters.`;
 
-  if (body.roleOrTitle && body.roleOrTitle.length > FIELD_LIMITS.roleOrTitle.max) {
+  if (fields.role_or_title.length > FIELD_LIMITS.roleOrTitle.max) {
     errors.roleOrTitle = `Role/title cannot exceed ${FIELD_LIMITS.roleOrTitle.max} characters.`;
   }
-  if (body.company && body.company.length > FIELD_LIMITS.company.max) {
+  if (fields.company.length > FIELD_LIMITS.company.max) {
     errors.company = `Company cannot exceed ${FIELD_LIMITS.company.max} characters.`;
   }
-  if (body.link && body.link.length > FIELD_LIMITS.link.max) {
+  if (fields.link.length > FIELD_LIMITS.link.max) {
     errors.link = "Link is too long.";
-  }
-  if (body.link) {
+  } else if (fields.link) {
     try {
-      // Allow bare hostnames by attempting URL parse; reject anything that doesn't have a protocol once normalized.
-      const candidate = body.link.startsWith("http") ? body.link : `https://${body.link}`;
-      // eslint-disable-next-line no-new
+      // Allow bare hostnames: add a protocol when there is none, then parse.
+      const candidate = /^https?:\/\//i.test(fields.link) ? fields.link : `https://${fields.link}`;
       new URL(candidate);
     } catch {
       errors.link = "Please provide a valid URL.";
@@ -104,7 +136,11 @@ export async function handleIntakeSubmission(
 
   let body: IntakeFormBody;
   try {
-    body = (await request.json()) as IntakeFormBody;
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("not an object");
+    }
+    body = parsed as IntakeFormBody;
   } catch {
     return NextResponse.json(
       { success: false, message: "Invalid request format." },
@@ -112,7 +148,10 @@ export async function handleIntakeSubmission(
     );
   }
 
-  const recaptcha = await verifyRecaptcha(body.recaptchaToken, recaptchaAction);
+  const recaptcha = await verifyRecaptcha(
+    typeof body.recaptchaToken === "string" ? body.recaptchaToken : undefined,
+    recaptchaAction
+  );
   if (!recaptcha.ok) {
     await Logger.warning(LogContext.SYSTEM, `${formType} form: reCAPTCHA rejected`, {
       request,
@@ -124,9 +163,13 @@ export async function handleIntakeSubmission(
     );
   }
 
+  const fields = cleanFields(body);
+
   // After reCAPTCHA (a valid token is not a spend limit) and before the Inbox
-  // POST + email fan-out that an accepted submission triggers.
-  const rateLimit = await checkFormRateLimit(ipAddress, (body.email || "").trim().toLowerCase());
+  // POST + email fan-out that an accepted submission triggers. Counts the same
+  // normalized address the audit row stores as payload.email, so the per-email
+  // limit sees this sender's earlier rows.
+  const rateLimit = await checkFormRateLimit(ipAddress, fields.email);
   if (rateLimit.isLimited) {
     await Logger.warning(LogContext.SYSTEM, `${formType} form: rate limited`, {
       request,
@@ -138,7 +181,7 @@ export async function handleIntakeSubmission(
     );
   }
 
-  const validation = validate(body);
+  const validation = validate(fields);
   if (!validation.ok) {
     return NextResponse.json(
       {
@@ -150,21 +193,11 @@ export async function handleIntakeSubmission(
     );
   }
 
-  const sanitized = {
-    name: sanitize(body.name || ""),
-    email: sanitize(body.email || "").toLowerCase(),
-    role_or_title: sanitize(body.roleOrTitle || ""),
-    company: sanitize(body.company || ""),
-    link: sanitize(body.link || ""),
-    message: sanitize(body.message || ""),
-    source: sanitize(body.utm_source || ""),
-    campaign: sanitize(body.utm_campaign || ""),
-  };
-
+  // What passed validation is exactly what gets stored and sent.
   const audit: AuditRecord = {
     formType,
     inboxStatus: "ok",
-    payload: sanitized,
+    payload: fields,
     submittedAt: new Date(),
     ipAddress,
     userAgent,
@@ -174,10 +207,10 @@ export async function handleIntakeSubmission(
   try {
     const inboxResult = await submitToInbox({
       form_type: formType,
-      submitter_email: sanitized.email,
-      submitter_name: sanitized.name,
+      submitter_email: fields.email,
+      submitter_name: fields.name,
       priority: "normal",
-      payload: sanitized,
+      payload: fields,
     });
     audit.inboxId = inboxResult.id;
   } catch (error) {
@@ -194,9 +227,11 @@ export async function handleIntakeSubmission(
     const db = client.db("bam_portfolio");
     await db.collection("form_submissions").insertOne(audit);
   } catch (error) {
+    // The error name only: a driver error message can echo the document, which holds the
+    // visitor's email and message.
     await Logger.error(LogContext.SYSTEM, `${formType} form: audit-log write failed`, {
       request,
-      metadata: { error: error instanceof Error ? error.message : String(error) },
+      metadata: { error: error instanceof Error ? error.name : "UnknownError" },
     });
   }
 
@@ -211,9 +246,11 @@ export async function handleIntakeSubmission(
     );
   }
 
+  // No personal data: no email, name or message, and no `request` (the logger would add the
+  // visitor's IP address and user agent). The Inbox id finds the row in the Inbox and in
+  // form_submissions when a request needs tracing.
   await Logger.info(LogContext.SYSTEM, `${formType} form: submission accepted`, {
-    request,
-    metadata: { inboxId: audit.inboxId, email: sanitized.email },
+    metadata: { inboxId: audit.inboxId, formType },
   });
 
   return NextResponse.json({
