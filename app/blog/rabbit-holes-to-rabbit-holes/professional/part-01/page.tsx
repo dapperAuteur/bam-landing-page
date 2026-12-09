@@ -217,7 +217,7 @@ export default function RabbitHolePart1() {
           <h3 className="text-lg font-semibold text-blue-900 mb-2">Why I Chose Option 3</h3>
           <p className="text-blue-800">
             The Context API provided the most robust foundation for future features. I'm not building 
-            for just today—I'm building for the long haul.
+            for just today. I'm building for the long haul.
           </p>
         </div>
       </section>

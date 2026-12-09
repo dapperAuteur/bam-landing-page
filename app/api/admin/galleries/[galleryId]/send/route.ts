@@ -90,7 +90,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
         success: false,
         emailSent,
         inboxLogged,
-        error: 'Email not sent — SMTP/Mailgun is not configured (see operator task).',
+        error: 'Email not sent: SMTP/Mailgun is not configured (see operator task).',
       },
       { status: 502 }
     )

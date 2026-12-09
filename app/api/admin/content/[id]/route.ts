@@ -28,7 +28,7 @@ function buildExperienceCaption(e: Record<string, unknown>, fallbackTitle: strin
   const company = (e.company as string) || ''
   const period = (e.period as string) || ''
   const description = (e.description as string) || ''
-  const lead = company ? `${title} — ${company}` : title
+  const lead = company ? `${title} at ${company}` : title
   return [
     period ? `${lead} (${period})` : lead,
     description,

@@ -118,7 +118,7 @@ const WorkoutProtocol = () => {
           THE LPHC <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-600">PROTOCOL</span>
         </h1>
         <p className="text-xl text-slate-400 max-w-2xl leading-relaxed">
-          Tools do not create results; strategy does. This is a modular system designed to target the <strong className="text-slate-200">Lumbo-Pelvic-Hip Complex</strong>—the engine of the 100-year sprinter.
+          Tools do not create results; strategy does. This is a modular system designed to target the <strong className="text-slate-200">Lumbo-Pelvic-Hip Complex</strong>, the engine of the 100-year sprinter.
         </p>
       </header>
 

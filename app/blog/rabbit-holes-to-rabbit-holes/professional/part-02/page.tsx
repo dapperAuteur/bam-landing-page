@@ -410,7 +410,7 @@ export default function RabbitHolePart2() {
           <h3 className="text-lg font-semibold text-gray-900 mb-3">But Now...</h3>
           <p className="text-gray-700">
             Sometimes users would land on a "Session Complete" screen immediately when they navigated 
-            to the study page, even though they hadn't started studying. This wasn't a race condition—it 
+            to the study page, even though they hadn't started studying. This wasn't a race condition. It 
             was an edge case in my state logic that the previous bugs had been masking.
           </p>
         </div>

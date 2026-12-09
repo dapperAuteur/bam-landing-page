@@ -300,7 +300,7 @@ export default function StudySessionManager() {
         <h2 className="text-3xl font-bold text-gray-900">The Unexpected UX Benefits</h2>
         
         <p className="text-lg text-gray-700 mb-6">
-          The feedback screens didn't just solve the race condition—they transformed the user experience:
+          The feedback screens didn't just solve the race condition. They transformed the user experience:
         </p>
 
         <div className="grid md:grid-cols-2 gap-6">
@@ -348,7 +348,7 @@ export default function StudySessionManager() {
         
         <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl p-8">
           <blockquote className="text-2xl font-bold text-gray-900 text-center mb-6">
-            "Constraints aren't always obstacles to overcome—sometimes they're opportunities to create something better."
+            "Constraints aren't always obstacles to overcome. Sometimes they're opportunities to create something better."
           </blockquote>
           
           <p className="text-lg text-gray-700 text-center">
@@ -420,7 +420,7 @@ export default function StudySessionManager() {
         <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-lg p-6">
           <h3 className="text-xl font-semibold text-amber-900 mb-3">Coming in Part 5</h3>
           <p className="text-amber-800">
-            How I built the "Study Direction" feature—allowing users to study cards in reverse—and 
+            How I built the "Study Direction" feature (allowing users to study cards in reverse) and 
             architected it for different user tiers without breaking existing functionality.
           </p>
         </div>

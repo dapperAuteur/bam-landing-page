@@ -55,7 +55,7 @@ const GLOSSARY: Record<string, string> = {
   "Latissimus Dorsi Doorframe Stretch": "Stand facing a doorframe. Grab the frame with one hand at about shoulder height. Keeping your arm straight, push your hips back and away from the doorframe, letting your chest drop until you feel a deep stretch down the side of your back. Hold statically for 60 seconds.",
   "Twisting Reverse Lunge": "Stand tall. Step one foot backward and lower your hips until both knees are bent at a 90-degree angle. Ensure your front knee tracks directly over your second and third toes. Pause for 2 seconds at the bottom, simultaneously rotating your torso toward the front leg. Push through the front heel to return to the start. (Tempo: 4/2/1/1)",
   "Wall Push-Ups": "Stand facing a wall, hands placed slightly wider than shoulder-width. Perform the drawing-in maneuver (pull belly button to spine), squeeze your glutes, and tuck your chin so your body forms a perfectly straight line from head to heels. Take 4 seconds to lower your chest toward the wall. Hold for 2 seconds at the bottom without letting your hips sag or shoulders elevate, then press back up in 1 second. (Tempo: 4/2/1/1)",
-  "Bent-Over Band Row": "Stand on the center of the resistance band. Hinge at your hips, pushing them backward. Maintain a neutral spine and a proud chest—do not let your upper back round. Draw your belly button in. Initiate the pull by squeezing your shoulder blades together before bending your elbows. Pull the handles to your sides, hold peak tension for 2 seconds, and take 4 seconds to slowly lower. (Tempo: 4/2/1/1)",
+  "Bent-Over Band Row": "Stand on the center of the resistance band. Hinge at your hips, pushing them backward. Maintain a neutral spine and a proud chest. Do not let your upper back round. Draw your belly button in. Initiate the pull by squeezing your shoulder blades together before bending your elbows. Pull the handles to your sides, hold peak tension for 2 seconds, and take 4 seconds to slowly lower. (Tempo: 4/2/1/1)",
   "Band Squat to Press (Thruster)": "Stand on the resistance band with feet shoulder-width apart, holding the handles at shoulder height. Keeping your chest up, squat down as if sitting in a chair. Pause at the bottom, then stand up explosively, using the momentum to press the handles straight overhead. (Tempo: 4/2/1/1)",
   "Jump Rope": "Keep your elbows tucked in close to your ribs and use your wrists to turn the rope. Take small jumps, ensuring you land softly on the balls of your feet to absorb the impact and protect your Achilles tendons.",
   "Manual Calf/Foot Release": "Use your thumbs to apply firm pressure to the arches of your feet and tight spots in your calves, mimicking a foam roller.",
@@ -951,7 +951,7 @@ function WorkoutFeedbackForm({ frictionProtocol, routines }: FeedbackFormProps) 
           {/* 7. Email */}
           <div>
             <label htmlFor="email" className="text-sm font-bold text-slate-700 uppercase tracking-wider block mb-3">
-              Email <span className="font-normal normal-case text-slate-400">(optional — only if you want follow-up)</span>
+              Email <span className="font-normal normal-case text-slate-400">(optional, only if you want follow-up)</span>
             </label>
             <input
               id="email"

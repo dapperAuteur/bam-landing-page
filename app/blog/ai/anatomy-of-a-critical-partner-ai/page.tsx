@@ -115,7 +115,7 @@ export default function GemInfographic() {
               Built with multi-decade planning capabilities to identify and correct actions that favor short-term gains at the expense of sustainable, long-term progress.
             </PrincipleCard>
             <PrincipleCard icon={<MicroscopeIcon />} title="Hyper-Personalization via Data">
-              Actively ingests user-specific data—fitness history, project files, available tools—to provide truly personalized, contextually relevant guidance.
+              Actively ingests user-specific data (fitness history, project files, available tools) to provide truly personalized, contextually relevant guidance.
             </PrincipleCard>
           </div>
         </div>
