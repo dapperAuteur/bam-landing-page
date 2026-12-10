@@ -248,30 +248,47 @@ export default function AdminGalleriesPage() {
         <div className="border-t pt-4">
           <h3 className="text-lg font-medium mb-4">Gallery Settings</h3>
           <div className="grid grid-cols-2 gap-4">
-            <label className="flex items-center">
-              <input
-                type="checkbox"
-                checked={formData.settings.allowDownloads}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  settings: { ...prev.settings, allowDownloads: e.target.checked }
-                }))}
-                className="rounded border-gray-300 mr-2"
-              />
-              Allow Downloads
-            </label>
-            <label className="flex items-center">
-              <input
-                type="checkbox"
-                checked={formData.settings.allowFullSize}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  settings: { ...prev.settings, allowFullSize: e.target.checked }
-                }))}
-                className="rounded border-gray-300 mr-2"
-              />
-              Allow Full Size Downloads
-            </label>
+            {/* Full size is a kind of download, so it lives under Allow Downloads and turns off with it
+                (the server applies the same rule: lib/client-gallery/settings.ts). */}
+            <div className="col-span-2 space-y-2">
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.settings.allowDownloads}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      allowDownloads: e.target.checked,
+                      allowFullSize: e.target.checked ? prev.settings.allowFullSize : false,
+                    }
+                  }))}
+                  className="rounded border-gray-300 mr-2"
+                />
+                Allow Downloads
+              </label>
+              <label
+                className={`ml-6 flex items-center ${formData.settings.allowDownloads ? '' : 'text-gray-400'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={formData.settings.allowDownloads && formData.settings.allowFullSize}
+                  disabled={!formData.settings.allowDownloads}
+                  aria-describedby="full-size-note"
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    settings: { ...prev.settings, allowFullSize: e.target.checked }
+                  }))}
+                  className="rounded border-gray-300 mr-2 disabled:opacity-50"
+                />
+                Allow Full Size Downloads
+              </label>
+              <p id="full-size-note" className="ml-6 text-xs text-gray-500">
+                {formData.settings.allowDownloads
+                  ? 'Downloads are the full-size files today, with this box on or off; it does not make smaller copies yet.'
+                  : 'Turn on Allow Downloads first.'}
+              </p>
+            </div>
             <label className="flex items-center">
               <input
                 type="checkbox"

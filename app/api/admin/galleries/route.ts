@@ -6,6 +6,7 @@ import { ClientGallery } from '../../../../types/client-gallery'
 import { fireOutboxDrafts } from '@/lib/outbox-trigger'
 import { buildGalleryCaption } from '@/lib/blog/caption'
 import { accessCodeError, normalizeAccessCode } from '@/lib/access/rules'
+import { normalizeGallerySettings } from '@/lib/client-gallery/settings'
 
 // GET - Fetch all galleries
 export async function GET() {
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
       eventDate: data.eventDate,
       description: data.description,
       photos: [],
-      settings: data.settings,
+      settings: normalizeGallerySettings(data.settings),
       accessCode,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
       createdAt: new Date(),
