@@ -83,6 +83,7 @@ vi.mock("@/lib/db/mongodb", () => ({
 }));
 
 import { ACCESS_CODE_HEADER, accessCodeMatches } from "@/lib/client-gallery/access";
+import { MAX_FAILURES_PER_IP, MAX_FAILURES_PER_RESOURCE, hashIp } from "@/lib/access/guess-limit";
 import { POST as authenticate } from "@/app/api/client-gallery/[galleryId]/authenticate/route";
 import { POST as photoAction } from "@/app/api/client-gallery/[galleryId]/photos/[photoId]/route";
 import { POST as download } from "@/app/api/client-gallery/[galleryId]/download/[photoId]/route";
@@ -124,8 +125,8 @@ function gallery(overrides: Record<string, unknown> = {}, settings: Record<strin
   };
 }
 
-function post(path: string, options: { code?: string; rawCode?: string; body?: unknown } = {}): NextRequest {
-  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": "198.51.100.7" };
+function post(path: string, options: { code?: string; rawCode?: string; body?: unknown; ip?: string } = {}): NextRequest {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": options.ip ?? "198.51.100.7" };
   if (options.code !== undefined) headers[ACCESS_CODE_HEADER] = encodeURIComponent(options.code);
   if (options.rawCode !== undefined) headers[ACCESS_CODE_HEADER] = options.rawCode;
   return new NextRequest(`http://localhost${path}`, {
@@ -138,14 +139,14 @@ function post(path: string, options: { code?: string; rawCode?: string; body?: u
 const photoParams = { params: Promise.resolve({ galleryId: GALLERY_ID, photoId: PHOTO_ID }) };
 const galleryParams = { params: Promise.resolve({ galleryId: GALLERY_ID }) };
 
-const act = (body: unknown, code?: string) =>
-  photoAction(post(`/api/client-gallery/${GALLERY_ID}/photos/${PHOTO_ID}`, { body, code }), photoParams);
+const act = (body: unknown, code?: string, ip?: string) =>
+  photoAction(post(`/api/client-gallery/${GALLERY_ID}/photos/${PHOTO_ID}`, { body, code, ip }), photoParams);
 const downloadOne = (code?: string) =>
   download(post(`/api/client-gallery/${GALLERY_ID}/download/${PHOTO_ID}`, { code }), photoParams);
 const downloadZip = (code?: string) =>
   downloadAll(post(`/api/client-gallery/${GALLERY_ID}/download-all`, { code }), galleryParams);
-const unlock = (body: unknown) =>
-  authenticate(post(`/api/client-gallery/${GALLERY_ID}/authenticate`, { body }), galleryParams);
+const unlock = (body: unknown, ip?: string) =>
+  authenticate(post(`/api/client-gallery/${GALLERY_ID}/authenticate`, { body, ip }), galleryParams);
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 
@@ -163,6 +164,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   consoleError.mockRestore();
 });
 
@@ -423,5 +425,108 @@ describe("accessCodeMatches", () => {
     expect(accessCodeMatches("  ", "  ")).toBe(false);
     expect(accessCodeMatches(null, null)).toBe(false);
     expect(accessCodeMatches(42, 42)).toBe(false);
+  });
+});
+
+describe("guess limit on access codes", () => {
+  const PER_IP_MESSAGE = "Too many tries. Wait 15 minutes, then try again.";
+  const PER_RESOURCE_MESSAGE = "Too many tries on this link. Wait an hour, then try again.";
+  const start = new Date("2026-12-09T12:00:00Z");
+  const minutes = (n: number) => new Date(start.getTime() + n * 60 * 1000);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+  });
+
+  async function failFromOneIp(count: number, ip = "198.51.100.7") {
+    for (let i = 0; i < count; i++) {
+      expect((await unlock({ accessCode: `wrong-guess-${i}` }, ip)).status).toBe(401);
+    }
+  }
+
+  it("answers the 11th wrong code from one IP within 15 minutes with 429", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    const response = await unlock({ accessCode: "wrong-guess-x" });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("900");
+    expect(await response.json()).toEqual({ error: PER_IP_MESSAGE });
+  });
+
+  it("answers the right code with 429 after the limit, until the window passes", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+    expect((await act({ action: "like" }, CODE)).status).toBe(429);
+    expect(galleryWrites()).toEqual([]);
+
+    vi.setSystemTime(minutes(14));
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+
+    // The window filter alone lets the IP back in; the fake store has no TTL index.
+    vi.setSystemTime(minutes(15.1));
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("counts wrong codes sent to the per-call routes, not only to /authenticate", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP; i++) {
+      expect((await act({ action: "like" }, `wrong-guess-${i}`)).status).toBe(401);
+    }
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+    expect((await downloadOne(CODE)).status).toBe(429);
+    expectNothingHappened();
+  });
+
+  it("does not count a call with no code at all", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP + 2; i++) expect((await act({ action: "like" })).status).toBe(401);
+    expect(attempts).toEqual([]);
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("answers the 51st failure across many IPs with 429, for every IP, for an hour", async () => {
+    // Five failures from each of ten IPs: no IP reaches its own limit.
+    for (let ip = 0; ip < MAX_FAILURES_PER_RESOURCE / 5; ip++) {
+      await failFromOneIp(5, `203.0.113.${ip + 1}`);
+    }
+    const fresh = "192.0.2.200";
+    const response = await unlock({ accessCode: "wrong-guess-51" }, fresh);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("3600");
+    expect(await response.json()).toEqual({ error: PER_RESOURCE_MESSAGE });
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(429);
+
+    vi.setSystemTime(minutes(30));
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(429);
+    vi.setSystemTime(minutes(60.1));
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(200);
+  });
+
+  it("keeps each gallery's count separate", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    expect(attempts.every((a) => a.kind === "gallery" && a.resourceId === GALLERY_ID)).toBe(true);
+    attempts.forEach((a) => (a.resourceId = "another-gallery"));
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("does not let one IP's right code reset another IP's count", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP, "198.51.100.7");
+    expect((await unlock({ accessCode: CODE }, "198.51.100.8")).status).toBe(200);
+    expect((await unlock({ accessCode: CODE }, "198.51.100.7")).status).toBe(429);
+  });
+
+  it("stores a keyed hash of the IP, never the address", async () => {
+    await failFromOneIp(1, "198.51.100.7");
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({ kind: "gallery", resourceId: GALLERY_ID, ipHash: hashIp("198.51.100.7") });
+    expect(attempts[0].ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(attempts[0])).not.toContain("198.51.100.7");
+    expect(Object.keys(attempts[0]).sort()).toEqual(["at", "ipHash", "kind", "resourceId"]);
+  });
+
+  it("does not count a public gallery's calls at all", async () => {
+    state.gallery = gallery({}, { requirePassword: false });
+    for (let i = 0; i < MAX_FAILURES_PER_IP + 2; i++) {
+      expect((await act({ action: "like" }, `wrong-guess-${i}`)).status).toBe(200);
+    }
+    expect(attempts).toEqual([]);
   });
 });
