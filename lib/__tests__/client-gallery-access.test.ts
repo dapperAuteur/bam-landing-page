@@ -18,6 +18,7 @@ interface Write {
 }
 
 interface Attempt {
+  _id?: number;
   kind: string;
   resourceId: string;
   ipHash: string;
@@ -25,6 +26,8 @@ interface Attempt {
 }
 
 const { state, writes, attempts, notifyInbox, fetchMock } = vi.hoisted(() => {
+  // The guess limit's IP hash is keyed from this; a made-up test value.
+  process.env.JWT_SECRET = "test-only-gallery-secret-not-real";
   const state = { gallery: null as Record<string, unknown> | null };
   const writes: Write[] = [];
   // access_attempts: the guess limit's failed checks (lib/access/guess-limit.ts).
@@ -39,11 +42,13 @@ const { state, writes, attempts, notifyInbox, fetchMock } = vi.hoisted(() => {
   return { state, writes, attempts, notifyInbox, fetchMock };
 });
 
+let nextAttemptId = 0;
+
 function matchesAttempt(doc: Attempt, filter: Record<string, unknown>): boolean {
   for (const [key, value] of Object.entries(filter)) {
     if (key === "at") {
       if (doc.at < (value as { $gte: Date }).$gte) return false;
-    } else if (doc[key as keyof Attempt] !== value) {
+    } else if (key !== "_id" && doc[key as keyof Attempt] !== value) {
       return false;
     }
   }
@@ -68,8 +73,17 @@ vi.mock("@/lib/db/mongodb", () => ({
         },
         insertOne: async (doc: Attempt) => {
           if (name !== "access_attempts") throw new Error(`unexpected insertOne on ${name}`);
+          // Like the driver, give the inserted document an _id.
+          const insertedId = (nextAttemptId += 1);
+          doc._id = insertedId;
           attempts.push(doc);
-          return { acknowledged: true };
+          return { acknowledged: true, insertedId };
+        },
+        deleteOne: async (filter: { _id?: number }) => {
+          if (name !== "access_attempts") throw new Error(`unexpected deleteOne on ${name}`);
+          const index = attempts.findIndex((a) => a._id === filter._id);
+          if (index >= 0) attempts.splice(index, 1);
+          return { deletedCount: index >= 0 ? 1 : 0 };
         },
         updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
           writes.push({ collection: name, filter, update });
@@ -519,7 +533,39 @@ describe("guess limit on access codes", () => {
     expect(attempts[0]).toMatchObject({ kind: "gallery", resourceId: GALLERY_ID, ipHash: hashIp("198.51.100.7") });
     expect(attempts[0].ipHash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(attempts[0])).not.toContain("198.51.100.7");
-    expect(Object.keys(attempts[0]).sort()).toEqual(["at", "ipHash", "kind", "resourceId"]);
+    // _id is the driver's (the fake store adds one the same way).
+    expect(Object.keys(attempts[0]).filter((key) => key !== "_id").sort()).toEqual(["at", "ipHash", "kind", "resourceId"]);
+  });
+
+  it("compares at most 10 codes from one IP when the guesses arrive at once", async () => {
+    // Before 2026-12-09 the count was read before any failure was written, so a burst of
+    // parallel guesses all saw 0 failures and every one was compared.
+    const burst = Array.from({ length: 30 }, (_, i) => unlock({ accessCode: `parallel-guess-${i}` }));
+    const statuses = (await Promise.all(burst)).map((response) => response.status);
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(MAX_FAILURES_PER_IP);
+    expect(statuses.every((status) => status === 401 || status === 429)).toBe(true);
+    expect(attempts.length).toBeLessThanOrEqual(MAX_FAILURES_PER_IP);
+  });
+
+  it("counts every address in one IPv6 /64 as one IP", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP; i++) {
+      const ip = `2001:db8:1:2::${(i + 1).toString(16)}`;
+      expect((await unlock({ accessCode: `wrong-guess-${i}` }, ip)).status).toBe(401);
+    }
+    expect((await unlock({ accessCode: CODE }, "2001:0db8:0001:0002:abcd:ef01:2345:6789")).status).toBe(429);
+    // The next /64 is another network.
+    expect((await unlock({ accessCode: CODE }, "2001:db8:1:3::1")).status).toBe(200);
+  });
+
+  it("counts an IPv4-mapped IPv6 address as the IPv4 address", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP, "198.51.100.7");
+    expect((await unlock({ accessCode: CODE }, "::ffff:198.51.100.7")).status).toBe(429);
+  });
+
+  it("does not keep a row for the right code", async () => {
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+    expect((await act({ action: "like" }, CODE)).status).toBe(200);
+    expect(attempts).toEqual([]);
   });
 
   it("does not count a public gallery's calls at all", async () => {

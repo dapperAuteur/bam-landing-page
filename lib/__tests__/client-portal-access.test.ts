@@ -35,6 +35,8 @@ const { state, writes, sessions, attempts, email, analytics } = vi.hoisted(() =>
   return { state, writes, sessions, attempts, email, analytics };
 });
 
+let nextId = 0;
+
 function matches(doc: Doc, filter: Doc): boolean {
   for (const [key, value] of Object.entries(filter)) {
     if (value && typeof value === "object" && !(value instanceof Date)) {
@@ -75,10 +77,19 @@ vi.mock("@/lib/db/mongodb", () => ({
           return { matchedCount: 1 };
         },
         insertOne: async (doc: Doc) => {
+          // Like the driver, give the inserted document an _id.
+          const insertedId = (nextId += 1);
+          doc._id = insertedId;
           if (name === "client_sessions") sessions.push(doc);
           else if (name === "access_attempts") attempts.push(doc);
           else throw new Error(`unexpected insertOne on ${name}`);
-          return { acknowledged: true };
+          return { acknowledged: true, insertedId };
+        },
+        deleteOne: async (filter: Doc) => {
+          if (name !== "access_attempts") throw new Error(`unexpected deleteOne on ${name}`);
+          const index = attempts.findIndex((a) => a._id === filter._id);
+          if (index >= 0) attempts.splice(index, 1);
+          return { deletedCount: index >= 0 ? 1 : 0 };
         },
         countDocuments: async (filter: Doc) => {
           if (name !== "access_attempts") throw new Error(`unexpected countDocuments on ${name}`);
@@ -95,6 +106,8 @@ import { POST as respond } from "@/app/api/client-portal/[projectId]/respond/rou
 import { POST as track } from "@/app/api/client-portal/[projectId]/analytics/route";
 import { PORTAL_COOKIE_PATH, portalSessionCookieName } from "@/lib/client-portal/access";
 import { generateClientToken } from "@/lib/auth/client-auth";
+import { accessCodeTag } from "@/lib/access/access-code";
+import jwt from "jsonwebtoken";
 import { MAX_FAILURES_PER_IP } from "@/lib/access/guess-limit";
 
 const PROJECT_ID = "sam-client-1765300000000";
@@ -189,14 +202,14 @@ describe("protected project: no session, no access", () => {
 
   it("respond with a token for another project gets 401", async () => {
     sessions.push({ sessionId: "s-other", projectId: "other-project", expiresAt: new Date(Date.now() + 60_000) });
-    const token = generateClientToken("other-project", "sam@example.test", "s-other");
+    const token = generateClientToken("other-project", "s-other", accessCodeTag(CODE));
     expect((await answer({ status: "approved" }, token)).status).toBe(401);
     expectNothingWrittenOrSent();
   });
 
   it("respond with an expired session gets 401", async () => {
     sessions.push({ sessionId: "s-old", projectId: PROJECT_ID, expiresAt: new Date(Date.now() - 1000) });
-    const token = generateClientToken(PROJECT_ID, "sam@example.test", "s-old");
+    const token = generateClientToken(PROJECT_ID, "s-old", accessCodeTag(CODE));
     expect((await answer({ status: "approved" }, token)).status).toBe(401);
     expectNothingWrittenOrSent();
   });
@@ -323,6 +336,16 @@ describe("POST /authenticate", () => {
     expect(JSON.stringify(sessions[0])).not.toContain(IP);
   });
 
+  it("stores no token, email or code on the session row, and none in the token", async () => {
+    const token = await signIn();
+    expect(Object.keys(sessions[0]).sort()).toEqual(["_id", "createdAt", "expiresAt", "ipHash", "projectId", "sessionId"]);
+    const row = JSON.stringify(sessions[0]);
+    for (const secret of [token, "sam@example.test", CODE]) expect(row).not.toContain(secret);
+    const payload = jwt.decode(token) as Record<string, unknown>;
+    expect(JSON.stringify(payload)).not.toContain("sam@example.test");
+    expect(JSON.stringify(payload)).not.toContain(CODE);
+  });
+
   it("limits wrong codes: the 11th from one IP gets 429, and so does the right code after it", async () => {
     for (let i = 0; i < MAX_FAILURES_PER_IP; i++) {
       expect((await unlock({ accessCode: `wrong-code-${i}` })).status).toBe(401);
@@ -350,6 +373,71 @@ describe("POST /authenticate", () => {
     for (let i = 0; i < MAX_FAILURES_PER_IP + 2; i++) expect((await load()).status).toBe(401);
     expect(attempts).toEqual([]);
     expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+});
+
+describe("session forgery and reuse", () => {
+  const unsigned = (payload: Doc) =>
+    `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url")}.${Buffer.from(
+      JSON.stringify(payload)
+    ).toString("base64url")}.`;
+
+  /** Signs in, then forgets what signing in wrote (the Sent to Viewed move, the view event). */
+  async function signInQuietly(): Promise<string> {
+    const token = await signIn();
+    writes.length = 0;
+    for (const fn of Object.values(analytics)) fn.mockClear();
+    return token;
+  }
+
+  it("ends a session when the code changes, even if its row was not deleted", async () => {
+    // A session started with the old code can outlive the admin route's deleteMany: an
+    // /authenticate that read the old code before the change writes its row after it.
+    const token = await signInQuietly();
+    state.project = project({ accessCode: "a-brand-new-code" });
+    expect((await load(token)).status).toBe(401);
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
+    // The new code opens it again.
+    expect((await unlock({ accessCode: "a-brand-new-code" })).status).toBe(200);
+  });
+
+  it("refuses every session once the code is removed", async () => {
+    const token = await signInQuietly();
+    state.project = project({ accessCode: undefined });
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
+  });
+
+  it("refuses an unsigned (alg none) token for a real session", async () => {
+    sessions.push({ sessionId: "s-none", projectId: PROJECT_ID, expiresAt: new Date(Date.now() + 60_000) });
+    const token = unsigned({ projectId: PROJECT_ID, sessionId: "s-none", codeTag: accessCodeTag(CODE) });
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
+  });
+
+  it("refuses a token signed with another secret", async () => {
+    sessions.push({ sessionId: "s-forged", projectId: PROJECT_ID, expiresAt: new Date(Date.now() + 60_000) });
+    const token = jwt.sign({ projectId: PROJECT_ID, sessionId: "s-forged", codeTag: accessCodeTag(CODE) }, "not-the-server-secret");
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
+  });
+
+  it("refuses a token whose session row belongs to another project", async () => {
+    sessions.push({ sessionId: "s-mixed", projectId: "other-project", expiresAt: new Date(Date.now() + 60_000) });
+    const token = generateClientToken(PROJECT_ID, "s-mixed", accessCodeTag(CODE));
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
+  });
+
+  it("refuses a token past its own expiry even when the row is still live", async () => {
+    sessions.push({ sessionId: "s-stale", projectId: PROJECT_ID, expiresAt: new Date(Date.now() + 60_000) });
+    const token = jwt.sign(
+      { projectId: PROJECT_ID, sessionId: "s-stale", codeTag: accessCodeTag(CODE), exp: Math.floor(Date.now() / 1000) - 10 },
+      process.env.JWT_SECRET as string
+    );
+    expect((await answer({ status: "approved" }, token)).status).toBe(401);
+    expectNothingWrittenOrSent();
   });
 });
 

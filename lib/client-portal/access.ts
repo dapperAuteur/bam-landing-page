@@ -5,6 +5,7 @@ import type { Db, WithId } from "mongodb";
 import clientPromise from "@/lib/db/mongodb";
 import { CLIENT_SESSION_EXPIRY_HOURS, validateClientSession, type ClientTokenPayload } from "@/lib/auth/client-auth";
 import { checkGuessLimit, clientIpHash, recordFailedGuess, tooManyTriesResponse } from "@/lib/access/guess-limit";
+import { accessCodeTagMatches } from "@/lib/access/access-code";
 import type { ClientProject } from "@/types/client-portal";
 
 /**
@@ -14,8 +15,10 @@ import type { ClientProject } from "@/types/client-portal";
  * `/authenticate`, which stores a session (lib/auth/client-auth.ts: a signed JWT plus a
  * `client_sessions` row, 72 hours) and sets it as an httpOnly cookie. Every route that reads or
  * changes the project then calls `requirePortalSession` before it writes, emails or records
- * anything: the token must verify, its session row must be unexpired, and it must name this
- * project.
+ * anything: the token must verify (HS256 only), its session row must be unexpired and belong to
+ * this project, and the token's code tag must match the project's current access code. So a new
+ * code ends every session opened with the old one, even one written after the admin route
+ * deleted the project's sessions (an /authenticate that read the old code just before the change).
  *
  * The cookie's path is `/api/client-portal`, the prefix of every route that reads it. Until
  * 2026-12-09 it was `/portal/[projectId]`, the page's path, so the browser never sent it to the
@@ -96,7 +99,7 @@ export type PortalSessionCheck =
 export async function checkPortalSession(
   request: NextRequest,
   db: Db,
-  project: Pick<ClientProject, "projectId" | "settings">
+  project: Pick<ClientProject, "projectId" | "settings" | "accessCode">
 ): Promise<PortalSessionCheck> {
   if (!project.settings?.requirePassword) return { ok: true, session: null };
 
@@ -105,7 +108,9 @@ export async function checkPortalSession(
   if (!token) return { ok: false, reason: "missing", response: signInRequiredResponse() };
 
   const session = await validateClientSession(db, token);
-  if (session && session.projectId === projectId) return { ok: true, session };
+  if (session && session.projectId === projectId && accessCodeTagMatches(session.codeTag, project.accessCode)) {
+    return { ok: true, session };
+  }
 
   const resource = { kind: "portal" as const, id: projectId };
   const ipHash = clientIpHash(request);

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClientSession } from '@/lib/auth/client-auth'
 import { trackPortalView } from '@/lib/analytics/portal-analytics'
-import { checkAccessCode } from '@/lib/access/access-code'
+import { accessCodeTag, checkAccessCode } from '@/lib/access/access-code'
 import { clientIpHash } from '@/lib/access/guess-limit'
 import { loadProject, setPortalSessionCookie } from '@/lib/client-portal/access'
 
@@ -35,7 +35,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const check = await checkAccessCode(db, { kind: 'portal', id: params.projectId }, request, project.accessCode, accessCode)
     if (!check.ok) return check.response
 
-    const { token } = await createClientSession(db, params.projectId, project.clientEmail, clientIpHash(request))
+    // The code matched, so it is a non-empty string. The session is tied to it: a new code ends it.
+    const { token } = await createClientSession(
+      db,
+      params.projectId,
+      accessCodeTag(project.accessCode as string),
+      clientIpHash(request)
+    )
 
     // Track view if first time
     if (project.status === 'sent') {

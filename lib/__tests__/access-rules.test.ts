@@ -81,10 +81,38 @@ describe("generateAccessCode", () => {
 });
 
 describe("hashIp", () => {
-  const original = process.env.JWT_SECRET;
+  const original = { jwt: process.env.JWT_SECRET, nextauth: process.env.NEXTAUTH_SECRET };
   afterEach(() => {
-    if (original === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = original;
+    if (original.jwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = original.jwt;
+    if (original.nextauth === undefined) delete process.env.NEXTAUTH_SECRET;
+    else process.env.NEXTAUTH_SECRET = original.nextauth;
+  });
+
+  it("refuses to hash with no secret, instead of an unkeyed hash anyone can reverse", () => {
+    delete process.env.JWT_SECRET;
+    delete process.env.NEXTAUTH_SECRET;
+    expect(() => hashIp("198.51.100.7")).toThrow(/JWT_SECRET or NEXTAUTH_SECRET/);
+    process.env.NEXTAUTH_SECRET = "test-only-secret-n";
+    expect(hashIp("198.51.100.7")).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("puts one IPv6 /64 in one bucket, and an IPv4-mapped address with its IPv4 address", () => {
+    process.env.JWT_SECRET = "test-only-secret-a";
+    expect(hashIp("2001:db8:1:2::1")).toBe(hashIp("2001:0DB8:0001:0002:ffff:0:0:9"));
+    expect(hashIp("2001:db8:1:2::1")).not.toBe(hashIp("2001:db8:1:3::1"));
+    expect(hashIp("::ffff:198.51.100.7")).toBe(hashIp("198.51.100.7"));
+    expect(hashIp("::ffff:c633:6407")).toBe(hashIp("198.51.100.7"));
+    expect(hashIp(" 198.51.100.7 ")).toBe(hashIp("198.51.100.7"));
+    expect(hashIp("[2001:db8:1:2::1]:443")).toBe(hashIp("2001:db8:1:2::1"));
+    expect(hashIp("198.51.100.7:51000")).toBe(hashIp("198.51.100.7"));
+    expect(hashIp("fe80::1%en0")).toBe(hashIp("fe80::2"));
+  });
+
+  it("puts anything that is not an IP address in one bucket", () => {
+    process.env.JWT_SECRET = "test-only-secret-a";
+    const unknown = hashIp("unknown");
+    for (const value of ["", "  ", "not-an-ip", "999.1.1.1", "<script>"]) expect(hashIp(value)).toBe(unknown);
   });
 
   it("is a stable hex digest that does not contain the address", () => {
