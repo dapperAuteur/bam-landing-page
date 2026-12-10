@@ -6,7 +6,8 @@ import { checkPortalSession, clearPortalSessionCookie, loadProject, type Project
  * The portal page's first call. A public project (Require Password off) comes back whole, and its
  * first view moves it from Sent to Viewed. A protected one comes back whole only with a session
  * for it (lib/client-portal/access.ts); without one the answer is 401 with just what the
- * access-code form shows (project and client name), and nothing is written.
+ * access-code form shows (project and client name), and nothing about the project is written. A
+ * forged or stale session token is recorded as a failed guess and its cookie cleared.
  */
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
   const params = await props.params;

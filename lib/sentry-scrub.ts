@@ -119,6 +119,9 @@ const DROPPED_HEADERS = [
   "proxy-authorization",
   "x-api-key",
   "x-admin-api-key",
+  // The client gallery's access code on every photo action and download (lib/client-gallery/access.ts).
+  // Its name splits to x/gallery/access/code, none of them a secret segment, so it needs listing.
+  "x-gallery-access-code",
   "x-forwarded-for",
   "x-real-ip",
   "x-vercel-forwarded-for",

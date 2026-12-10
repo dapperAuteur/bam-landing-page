@@ -62,6 +62,7 @@ function buildEvent(): ErrorEvent {
         cookie: `next-auth.session-token=${SESSION_TOKEN}`,
         "x-forwarded-for": VISITOR_IP,
         "x-admin-api-key": ADMIN_API_KEY,
+        "x-gallery-access-code": ACCESS_CODE,
         "user-agent": "Mozilla/5.0",
         referer: `https://brandanthonymcdonald.com/portal/${OBJECT_ID}`,
       },
@@ -127,6 +128,7 @@ describe("scrubEvent: secrets never leave the process", () => {
     expect(headers.cookie).toBeUndefined();
     expect(headers["x-forwarded-for"]).toBeUndefined();
     expect(headers["x-admin-api-key"]).toBeUndefined();
+    expect(headers["x-gallery-access-code"]).toBeUndefined();
   });
 
   it("never returns null: the crash signal survives the scrub", () => {
