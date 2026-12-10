@@ -6,6 +6,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { libraryFilesUnder, releaseGalleryReference } from '@/lib/photos/references'
 import { galleryFilesToDelete } from '@/lib/photos/usage'
 import { checkAccessCodeUpdate } from '@/lib/access/admin-code-update'
+import { normalizeGallerySettings } from '@/lib/client-gallery/settings'
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
@@ -20,6 +21,8 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ galle
     const db = client.db('bam_portfolio')
     
     const { _id, ...updateData } = data
+    // Full-size downloads only exist when downloads do (lib/client-gallery/settings.ts).
+    if ('settings' in updateData) updateData.settings = normalizeGallerySettings(updateData.settings)
 
     // The code rule (lib/access/admin-code-update.ts): a new or changed code needs 8 characters,
     // an unchanged one passes at any length, and no dotted or $ field name gets past it.

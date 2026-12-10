@@ -29,14 +29,26 @@ export default function AdminGalleriesPage() {
   const [sendingGallery, setSendingGallery] = useState<ClientGallery | null>(null)
   const [sendMessage, setSendMessage] = useState('')
   const [sendBusy, setSendBusy] = useState(false)
+  // A send that delivered nothing: the reason, and the link so BAM can send it himself.
+  const [sendFailure, setSendFailure] = useState<{ message: string; url?: string } | null>(null)
+  const [linkCopied, setLinkCopied] = useState(false)
 
   useEffect(() => {
     fetchGalleries()
   }, [])
 
+  const closeSendDialog = () => {
+    setSendingGallery(null)
+    setSendMessage('')
+    setSendFailure(null)
+    setLinkCopied(false)
+  }
+
   const handleSendGallery = async () => {
     if (!sendingGallery) return
     setSendBusy(true)
+    setSendFailure(null)
+    setLinkCopied(false)
     try {
       const res = await fetch(`/api/admin/galleries/${sendingGallery.galleryId}/send`, {
         method: 'POST',
@@ -49,16 +61,28 @@ export default function AdminGalleriesPage() {
           `Sent to ${sendingGallery.clientEmail}.` +
             (data.inboxLogged ? ' Logged to the Inbox.' : ' (Inbox logging unavailable.)')
         )
-        setSendingGallery(null)
-        setSendMessage('')
+        closeSendDialog()
         fetchGalleries()
       } else {
-        alert(data.error || 'Failed to send the gallery link.')
+        setSendFailure({
+          message: data.error || 'Failed to send the gallery link. Nothing was sent.',
+          url: typeof data.galleryUrl === 'string' ? data.galleryUrl : undefined,
+        })
       }
     } catch {
-      alert('Failed to send the gallery link.')
+      setSendFailure({ message: 'Failed to send the gallery link. Check the connection and try again.' })
     } finally {
       setSendBusy(false)
+    }
+  }
+
+  const copyGalleryLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setLinkCopied(true)
+    } catch {
+      setLinkCopied(false)
+      alert('Could not copy. Select the link and copy it by hand.')
     }
   }
 
@@ -248,30 +272,47 @@ export default function AdminGalleriesPage() {
         <div className="border-t pt-4">
           <h3 className="text-lg font-medium mb-4">Gallery Settings</h3>
           <div className="grid grid-cols-2 gap-4">
-            <label className="flex items-center">
-              <input
-                type="checkbox"
-                checked={formData.settings.allowDownloads}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  settings: { ...prev.settings, allowDownloads: e.target.checked }
-                }))}
-                className="rounded border-gray-300 mr-2"
-              />
-              Allow Downloads
-            </label>
-            <label className="flex items-center">
-              <input
-                type="checkbox"
-                checked={formData.settings.allowFullSize}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  settings: { ...prev.settings, allowFullSize: e.target.checked }
-                }))}
-                className="rounded border-gray-300 mr-2"
-              />
-              Allow Full Size Downloads
-            </label>
+            {/* Full size is a kind of download, so it lives under Allow Downloads and turns off with it
+                (the server applies the same rule: lib/client-gallery/settings.ts). */}
+            <div className="col-span-2 space-y-2">
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={formData.settings.allowDownloads}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      allowDownloads: e.target.checked,
+                      allowFullSize: e.target.checked ? prev.settings.allowFullSize : false,
+                    }
+                  }))}
+                  className="rounded border-gray-300 mr-2"
+                />
+                Allow Downloads
+              </label>
+              <label
+                className={`ml-6 flex items-center ${formData.settings.allowDownloads ? '' : 'text-gray-400'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={formData.settings.allowDownloads && formData.settings.allowFullSize}
+                  disabled={!formData.settings.allowDownloads}
+                  aria-describedby="full-size-note"
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    settings: { ...prev.settings, allowFullSize: e.target.checked }
+                  }))}
+                  className="rounded border-gray-300 mr-2 disabled:opacity-50"
+                />
+                Allow Full Size Downloads
+              </label>
+              <p id="full-size-note" className="ml-6 text-xs text-gray-500">
+                {formData.settings.allowDownloads
+                  ? 'Downloads are the full-size files today, with this box on or off; it does not make smaller copies yet.'
+                  : 'Turn on Allow Downloads first.'}
+              </p>
+            </div>
             <label className="flex items-center">
               <input
                 type="checkbox"
@@ -444,10 +485,35 @@ export default function AdminGalleriesPage() {
               placeholder="Hi! Here are your photos from the shoot. Let me know your favorites."
               className="w-full border border-gray-300 rounded-md px-3 py-2 mb-4"
             />
+            {sendFailure && (
+              <div role="alert" className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p>{sendFailure.message}</p>
+                {sendFailure.url && (
+                  <div className="mt-2 space-y-2">
+                    <p className="break-all font-mono text-xs">{sendFailure.url}</p>
+                    {sendingGallery.settings?.requirePassword && sendingGallery.accessCode ? (
+                      <p>
+                        The gallery needs its access code: <span className="font-mono">{sendingGallery.accessCode}</span>
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => copyGalleryLink(sendFailure.url as string)}
+                        className="min-h-11 rounded-md border border-amber-400 bg-white px-4 text-sm font-medium text-amber-900 hover:bg-amber-100"
+                      >
+                        Copy link
+                      </button>
+                      <span role="status" aria-live="polite">{linkCopied ? 'Copied.' : ''}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex justify-end space-x-3">
               <button
                 type="button"
-                onClick={() => { setSendingGallery(null); setSendMessage('') }}
+                onClick={closeSendDialog}
                 className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
               >
                 Cancel
