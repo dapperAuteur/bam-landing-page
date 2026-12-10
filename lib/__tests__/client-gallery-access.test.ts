@@ -28,7 +28,8 @@ interface Attempt {
 const { state, writes, attempts, notifyInbox, fetchMock } = vi.hoisted(() => {
   // The guess limit's IP hash is keyed from this; a made-up test value.
   process.env.JWT_SECRET = "test-only-gallery-secret-not-real";
-  const state = { gallery: null as Record<string, unknown> | null };
+  // failAttempts: access_attempts writes and counts throw, like a database that is down.
+  const state = { gallery: null as Record<string, unknown> | null, failAttempts: false };
   const writes: Write[] = [];
   // access_attempts: the guess limit's failed checks (lib/access/guess-limit.ts).
   const attempts: Attempt[] = [];
@@ -69,10 +70,12 @@ vi.mock("@/lib/db/mongodb", () => ({
         },
         countDocuments: async (filter: Record<string, unknown>) => {
           if (name !== "access_attempts") throw new Error(`unexpected countDocuments on ${name}`);
+          if (state.failAttempts) throw new Error("access_attempts unavailable");
           return attempts.filter((a) => matchesAttempt(a, filter)).length;
         },
         insertOne: async (doc: Attempt) => {
           if (name !== "access_attempts") throw new Error(`unexpected insertOne on ${name}`);
+          if (state.failAttempts) throw new Error("access_attempts unavailable");
           // Like the driver, give the inserted document an _id.
           const insertedId = (nextAttemptId += 1);
           doc._id = insertedId;
@@ -169,6 +172,7 @@ const galleryWrites = () => writes.filter((w) => w.collection === "client_galler
 
 beforeEach(() => {
   state.gallery = gallery();
+  state.failAttempts = false;
   writes.length = 0;
   attempts.length = 0;
   notifyInbox.mockClear();
@@ -561,6 +565,14 @@ describe("guess limit on access codes", () => {
   it("counts an IPv4-mapped IPv6 address as the IPv4 address", async () => {
     await failFromOneIp(MAX_FAILURES_PER_IP, "198.51.100.7");
     expect((await unlock({ accessCode: CODE }, "::ffff:198.51.100.7")).status).toBe(429);
+  });
+
+  it("fails closed when the attempts collection is down: 500, even for the right code, and nothing happens", async () => {
+    state.failAttempts = true;
+    expect((await unlock({ accessCode: CODE })).status).toBe(500);
+    expect((await act({ action: "like" }, CODE)).status).toBe(500);
+    expect((await downloadOne(CODE)).status).toBe(500);
+    expectNothingHappened();
   });
 
   it("does not keep a row for the right code", async () => {
