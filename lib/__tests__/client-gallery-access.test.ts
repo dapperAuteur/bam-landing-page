@@ -102,6 +102,7 @@ import { POST as authenticate } from "@/app/api/client-gallery/[galleryId]/authe
 import { POST as photoAction } from "@/app/api/client-gallery/[galleryId]/photos/[photoId]/route";
 import { POST as download } from "@/app/api/client-gallery/[galleryId]/download/[photoId]/route";
 import { POST as downloadAll } from "@/app/api/client-gallery/[galleryId]/download-all/route";
+import { GET as getGallery } from "@/app/api/client-gallery/[galleryId]/route";
 
 const GALLERY_ID = "spring-gala-1";
 const PHOTO_ID = "photo-1";
@@ -574,5 +575,37 @@ describe("guess limit on access codes", () => {
       expect((await act({ action: "like" }, `wrong-guess-${i}`)).status).toBe(200);
     }
     expect(attempts).toEqual([]);
+  });
+});
+
+describe("GET /api/client-gallery/[galleryId]", () => {
+  const load = () => getGallery(new NextRequest(`http://localhost/api/client-gallery/${GALLERY_ID}`), galleryParams);
+
+  it("returns only what the code form needs for a protected gallery", async () => {
+    const response = await load();
+    expect(response.status).toBe(200);
+    expect((await response.json()).gallery).toEqual({
+      galleryId: GALLERY_ID,
+      eventName: "Spring Gala",
+      clientName: "Sam Client",
+      settings: { requirePassword: true },
+      photos: [],
+    });
+  });
+
+  it("returns a public gallery whole, without its code or the client's email", async () => {
+    state.gallery = gallery({ description: "Gala night" }, { requirePassword: false });
+    const data = (await (await load()).json()).gallery;
+    expect(data.photos).toHaveLength(1);
+    expect(data.description).toBe("Gala night");
+    expect(data).not.toHaveProperty("accessCode");
+    expect(data).not.toHaveProperty("clientEmail");
+  });
+
+  it("answers 404 and 410 as before", async () => {
+    state.gallery = gallery({ expiresAt: new Date(Date.now() - 1000) });
+    expect((await load()).status).toBe(410);
+    state.gallery = null;
+    expect((await load()).status).toBe(404);
   });
 });

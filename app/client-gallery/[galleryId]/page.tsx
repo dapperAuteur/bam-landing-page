@@ -104,6 +104,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
       })
 
       if (response.status === 429) return tooManyTriesMessage(response)
+      if (response.status === 410) return 'Gallery has expired'
       if (response.ok) {
         const data = await response.json()
         if (!data.gallery) return false

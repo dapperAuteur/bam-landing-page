@@ -1,24 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
-import clientPromise from '../../../../lib/db/mongodb'
+import { loadGallery } from '@/lib/client-gallery/access'
 
+/**
+ * The viewer's first call. A public gallery (Require Password off) comes back whole, without its
+ * access code or the client's email. A protected one comes back with only what the access-code
+ * form shows (event and client name) and no photos; the photos come from `/authenticate` once the
+ * code matches. Until 2026-12-09 a protected gallery's description, event date and settings also
+ * came back here, to anyone with the link.
+ */
 export async function GET(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
   try {
-    const client = await clientPromise
-    const db = client.db('bam_portfolio')
-    
-    const gallery = await db.collection('client_galleries')
-      .findOne({ galleryId: params.galleryId })
-    
-    if (!gallery) {
-      return NextResponse.json({ error: 'Gallery not found' }, { status: 404 })
+    const loaded = await loadGallery(params.galleryId)
+    if (!loaded.ok) return loaded.response
+    const { gallery } = loaded
+
+    // No settings at all stays closed too: before, that gallery made this route answer 500.
+    if (!gallery.settings || gallery.settings.requirePassword) {
+      return NextResponse.json({
+        gallery: {
+          galleryId: gallery.galleryId,
+          eventName: gallery.eventName,
+          clientName: gallery.clientName,
+          settings: { requirePassword: true },
+          photos: []
+        }
+      })
     }
-    
-    // Check if expired
-    if (gallery.expiresAt && new Date(gallery.expiresAt) < new Date()) {
-      return NextResponse.json({ error: 'Gallery expired' }, { status: 410 })
-    }
-    
+
     return NextResponse.json({
       gallery: {
         galleryId: gallery.galleryId,
@@ -27,10 +36,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ galle
         eventDate: gallery.eventDate,
         description: gallery.description,
         settings: gallery.settings,
-        photos: gallery.settings.requirePassword ? [] : gallery.photos || []
+        photos: gallery.photos || []
       }
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Failed to fetch gallery' }, { status: 500 })
   }
 }
