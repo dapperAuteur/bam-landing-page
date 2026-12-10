@@ -10,6 +10,7 @@ import {
 } from '../../../../../../lib/cloudinary'
 import clientPromise from '../../../../../../lib/db/mongodb'
 import type { MediaType } from '../../../../../../types/client-gallery'
+import { checkAccessCodeUpdate } from '@/lib/access/admin-code-update'
 
 // Size limits per media type (bytes)
 const SIZE_LIMITS: Record<MediaType, number> = {
@@ -115,6 +116,16 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ galle
     const db = client.db('bam_portfolio')
     
     const { _id, ...updateData } = data
+    // This PUT `$set`s the whole body, so it applies the same code rule as the gallery PUT
+    // (lib/access/admin-code-update.ts). Before 2026-12-09 it saved any code, however short.
+    const codeCheck = await checkAccessCodeUpdate(
+      db.collection('client_galleries'),
+      { galleryId: params.galleryId },
+      updateData,
+      'Gallery not found'
+    )
+    if (!codeCheck.ok) return codeCheck.response
+
     await db.collection('client_galleries').updateOne(
       { galleryId: params.galleryId },
       { $set: { ...updateData, updatedAt: new Date() } }

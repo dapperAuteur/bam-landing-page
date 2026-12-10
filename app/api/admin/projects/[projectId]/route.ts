@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth/authOptions'
 import clientPromise from '@/lib/db/mongodb'
 import { v2 as cloudinary } from 'cloudinary'
-import { accessCodeError, normalizeAccessCode } from '@/lib/access/rules'
+import { checkAccessCodeUpdate } from '@/lib/access/admin-code-update'
 
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
   const params = await props.params;
@@ -42,33 +42,16 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ proje
 
     const { _id, projectId, createdAt, statusHistory, ...updateData } = data
 
-    // A new or changed code needs MIN_ACCESS_CODE_LENGTH characters; an unchanged one passes at
-    // any length, so an older project's client keeps the code they have (lib/access/rules.ts).
-    let codeChanged = false
-    if ('accessCode' in updateData || 'settings' in updateData) {
-      const existing = await db
-        .collection('client_projects')
-        .findOne({ projectId: params.projectId }, { projection: { accessCode: 1, settings: 1 } })
-      if (!existing) {
-        return NextResponse.json({ error: 'Project not found' }, { status: 404 })
-      }
-      const previous = normalizeAccessCode(existing.accessCode) ?? ''
-      const next = 'accessCode' in updateData ? normalizeAccessCode(updateData.accessCode) : previous
-      if (next === null) {
-        return NextResponse.json({ error: 'Access code must be text' }, { status: 400 })
-      }
-      const requirePassword = Boolean(
-        'settings' in updateData ? updateData.settings?.requirePassword : existing.settings?.requirePassword
-      )
-      const codeError = accessCodeError({ previous, next, requirePassword })
-      if (codeError) {
-        return NextResponse.json({ error: codeError }, { status: 400 })
-      }
-      if ('accessCode' in updateData) {
-        updateData.accessCode = next
-        codeChanged = next !== previous
-      }
-    }
+    // The code rule (lib/access/admin-code-update.ts): a new or changed code needs 8 characters,
+    // an unchanged one passes at any length, and no dotted or $ field name gets past it.
+    const codeCheck = await checkAccessCodeUpdate(
+      db.collection('client_projects'),
+      { projectId: params.projectId },
+      updateData,
+      'Project not found'
+    )
+    if (!codeCheck.ok) return codeCheck.response
+    const { codeChanged } = codeCheck
 
     const result = await db.collection('client_projects').updateOne(
       { projectId: params.projectId },
@@ -80,7 +63,8 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ proje
     }
 
     // A new code signs out everyone who opened the portal with the old one: their next request
-    // gets 401 and the code form.
+    // gets 401 and the code form. The session's code tag (lib/client-portal/access.ts) already
+    // refuses them; this removes the rows.
     if (codeChanged) {
       await db.collection('client_sessions').deleteMany({ projectId: params.projectId })
     }

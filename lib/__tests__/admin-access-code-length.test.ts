@@ -25,6 +25,13 @@ vi.mock("@/lib/auth/authOptions", () => ({ authOptions: {} }));
 vi.mock("next-auth/next", () => ({ getServerSession: async () => ({ user: { id: "admin-1", role: "admin" } }) }));
 vi.mock("cloudinary", () => ({ v2: { config: vi.fn(), api: {} } }));
 vi.mock("@/lib/outbox-trigger", () => ({ fireOutboxDrafts: vi.fn() }));
+vi.mock("@/lib/cloudinary", () => ({
+  uploadToCloudinary: vi.fn(),
+  getThumbnailUrl: vi.fn(),
+  getVideoThumbnailUrl: vi.fn(),
+  getDocumentPreviewUrl: vi.fn(),
+  getMediaTypeFromMime: vi.fn(),
+}));
 vi.mock("@/lib/db/mongodb", () => ({
   default: Promise.resolve({
     db: () => ({
@@ -59,6 +66,7 @@ import { POST as createGallery } from "@/app/api/admin/galleries/route";
 import { PUT as updateGallery } from "@/app/api/admin/galleries/[galleryId]/route";
 import { POST as createProject } from "@/app/api/admin/projects/route";
 import { PUT as updateProject } from "@/app/api/admin/projects/[projectId]/route";
+import { PUT as updateGalleryPhotos } from "@/app/api/admin/galleries/[galleryId]/photos/route";
 
 const SEVEN = "seven77";
 const EIGHT = "eight888";
@@ -95,6 +103,8 @@ const postGallery = (accessCode: unknown, requirePassword: boolean) =>
 const putGallery = (body: unknown) => updateGallery(json("/api/admin/galleries/g-1", "PUT", body), galleryParams);
 const postProject = (body: unknown) => createProject(json("/api/admin/projects", "POST", body));
 const putProject = (body: unknown) => updateProject(json("/api/admin/projects/p-1", "PUT", body), projectParams);
+const putGalleryPhotos = (body: unknown) =>
+  updateGalleryPhotos(json("/api/admin/galleries/g-1/photos", "PUT", body), galleryParams);
 
 beforeEach(() => {
   state.gallery = { galleryId: "g-1", accessCode: "abc", settings: { requirePassword: true } };
@@ -197,5 +207,26 @@ describe("admin portal projects", () => {
   it("leaves an update that touches neither the code nor the settings alone", async () => {
     expect((await putProject({ description: "New text" })).status).toBe(200);
     expect(updates).toHaveLength(1);
+  });
+});
+
+describe("no admin route writes around the code rule", () => {
+  it("the gallery photos PUT (a raw $set) refuses a short code and an empty one under Require Password", async () => {
+    expect((await putGalleryPhotos({ accessCode: "abc1" })).status).toBe(400);
+    expect((await putGalleryPhotos({ accessCode: "", settings: { requirePassword: true } })).status).toBe(400);
+    expect(updates).toEqual([]);
+    expect((await putGalleryPhotos({ accessCode: EIGHT })).status).toBe(200);
+    expect((updates[0].update.$set as Doc).accessCode).toBe(EIGHT);
+  });
+
+  it("refuses dotted and $ field names, which $set would apply below the checked fields", async () => {
+    state.project = { projectId: "p-1", accessCode: "", settings: { requirePassword: false } };
+    state.gallery = { galleryId: "g-1", accessCode: "", settings: { requirePassword: false } };
+    for (const body of [{ "settings.requirePassword": true }, { $where: "1" }, { "accessCode.x": "y" }]) {
+      expect((await putProject(body)).status).toBe(400);
+      expect((await putGallery(body)).status).toBe(400);
+      expect((await putGalleryPhotos(body)).status).toBe(400);
+    }
+    expect(updates).toEqual([]);
   });
 });
