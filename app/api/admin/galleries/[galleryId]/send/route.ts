@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth/authOptions'
 import clientPromise from '@/lib/db/mongodb'
-import { sendGalleryShareEmail } from '@/lib/email/email-service'
+import { galleryShareFailureMessage, sendGalleryShareEmail } from '@/lib/email/email-service'
 import { submitToInbox } from '@/lib/inbox/signedFetch'
 import { inboxFailureLog } from '@/lib/inbox/inboxError'
 import type { ClientGallery } from '@/types/client-gallery'
@@ -42,9 +42,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
   const galleryUrl = `${baseUrl()}/client-gallery/${gallery.galleryId}`
   const note = typeof message === 'string' && message.trim() ? message.trim().slice(0, 1000) : undefined
 
-  // 1) Deliver the email (SMTP — point SMTP_HOST at Mailgun's SMTP). Returns
-  //    false (logged) if SMTP isn't configured; we surface that to the admin.
-  const emailSent = await sendGalleryShareEmail(
+  // 1) Deliver the email through Mailgun (lib/email/email-service.ts).
+  const mail = await sendGalleryShareEmail(
     gallery.clientEmail,
     gallery.clientName || 'there',
     gallery.eventName || 'your gallery',
@@ -52,6 +51,21 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
     gallery.settings?.requirePassword ? gallery.accessCode : undefined,
     note
   )
+
+  // Nothing was sent: no Inbox entry and no share stamp, and the admin gets the link to send by
+  // hand. Before 2026-12-10 a failed send still logged "gallery-shared" and counted a share.
+  if (!mail.ok) {
+    return NextResponse.json(
+      {
+        success: false,
+        emailSent: false,
+        code: mail.reason === 'not-configured' ? 'email_not_configured' : 'email_failed',
+        error: galleryShareFailureMessage(mail),
+        galleryUrl,
+      },
+      { status: mail.reason === 'not-configured' ? 503 : 502 }
+    )
+  }
 
   // 2) Log the share to the WitUS Inbox so the client thread lives there too.
   //    Non-fatal: a missing/unreachable Inbox must not block delivery.
@@ -68,7 +82,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
         photoCount: gallery.photos?.length ?? 0,
         sharedBy: session.user?.email ?? session.user?.name ?? 'admin',
         note: note ?? null,
-        emailSent,
+        emailSent: true,
       },
     })
     inboxLogged = res.ok
@@ -86,17 +100,5 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
     }
   )
 
-  if (!emailSent) {
-    return NextResponse.json(
-      {
-        success: false,
-        emailSent,
-        inboxLogged,
-        error: 'Email not sent: SMTP/Mailgun is not configured (see operator task).',
-      },
-      { status: 502 }
-    )
-  }
-
-  return NextResponse.json({ success: true, emailSent, inboxLogged, galleryUrl })
+  return NextResponse.json({ success: true, emailSent: true, inboxLogged, galleryUrl })
 }
