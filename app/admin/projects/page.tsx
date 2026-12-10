@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import type { ClientProject, ServiceCategory, ProposalStatus } from '@/types/client-portal'
+import AccessCodeField from '@/components/admin/AccessCodeField'
 
 const SERVICE_LABELS: Record<ServiceCategory, string> = {
   'voiceover': 'Voiceover',
@@ -65,6 +66,9 @@ export default function AdminProjectsPage() {
       if (response.ok) {
         fetchProjects()
         setShowCreateForm(false)
+      } else {
+        const data = await response.json().catch(() => ({}))
+        alert(data.error || 'Failed to create the project.')
       }
     } catch (error) {
       console.error('Failed to create project:', error)
@@ -383,17 +387,11 @@ function CreateProjectForm({ onSave, onCancel }: { onSave: (data: any) => void; 
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="accessCode" className="block text-sm font-medium text-gray-700 mb-1">Access Code (Optional)</label>
-          <input
-            id="accessCode"
-            type="text"
-            value={formData.accessCode}
-            onChange={(e) => setFormData(prev => ({ ...prev, accessCode: e.target.value }))}
-            className="w-full border border-gray-300 rounded-md px-3 py-2"
-            placeholder="Leave empty for no password"
-          />
-        </div>
+        <AccessCodeField
+          id="accessCode"
+          value={formData.accessCode}
+          onChange={(accessCode) => setFormData(prev => ({ ...prev, accessCode }))}
+        />
         <div>
           <label htmlFor="brandColor" className="block text-sm font-medium text-gray-700 mb-1">Brand Color</label>
           <input

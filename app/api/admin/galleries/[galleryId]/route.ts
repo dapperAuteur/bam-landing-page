@@ -5,6 +5,7 @@ import clientPromise from '../../../../../lib/db/mongodb'
 import { v2 as cloudinary } from 'cloudinary';
 import { libraryFilesUnder, releaseGalleryReference } from '@/lib/photos/references'
 import { galleryFilesToDelete } from '@/lib/photos/usage'
+import { accessCodeError, normalizeAccessCode } from '@/lib/access/rules'
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
@@ -19,6 +20,31 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ galle
     const db = client.db('bam_portfolio')
     
     const { _id, ...updateData } = data
+
+    // A new or changed code needs MIN_ACCESS_CODE_LENGTH characters; an unchanged one passes at
+    // any length, so an older gallery's client keeps the code they have (lib/access/rules.ts).
+    if ('accessCode' in updateData || 'settings' in updateData) {
+      const existing = await db
+        .collection('client_galleries')
+        .findOne({ galleryId: params.galleryId }, { projection: { accessCode: 1, settings: 1 } })
+      if (!existing) {
+        return NextResponse.json({ error: 'Gallery not found' }, { status: 404 })
+      }
+      const previous = normalizeAccessCode(existing.accessCode) ?? ''
+      const next = 'accessCode' in updateData ? normalizeAccessCode(updateData.accessCode) : previous
+      if (next === null) {
+        return NextResponse.json({ error: 'Access code must be text' }, { status: 400 })
+      }
+      const requirePassword = Boolean(
+        'settings' in updateData ? updateData.settings?.requirePassword : existing.settings?.requirePassword
+      )
+      const codeError = accessCodeError({ previous, next, requirePassword })
+      if (codeError) {
+        return NextResponse.json({ error: codeError }, { status: 400 })
+      }
+      if ('accessCode' in updateData) updateData.accessCode = next
+    }
+
     await db.collection('client_galleries').updateOne(
       { galleryId: params.galleryId },
       { $set: { ...updateData, updatedAt: new Date() } }

@@ -5,7 +5,11 @@ import { useState } from 'react'
 interface AccessCodeFormProps {
   eventName: string
   clientName: string
-  onAuthenticate: (code: string) => Promise<boolean>
+  /**
+   * true when the code opened the page, false when it was wrong, or a message to show instead of
+   * "Invalid access code" (the 429 "Too many tries" answer, for one).
+   */
+  onAuthenticate: (code: string) => Promise<boolean | string>
   /** Why the viewer is back at this form, e.g. the code stopped working mid-visit. */
   notice?: string | null
 }
@@ -22,9 +26,9 @@ export default function AccessCodeForm({ eventName, clientName, onAuthenticate, 
     setLoading(true)
     setError(null)
 
-    const success = await onAuthenticate(accessCode.trim())
-    if (!success) {
-      setError('Invalid access code')
+    const result = await onAuthenticate(accessCode.trim())
+    if (result !== true) {
+      setError(typeof result === 'string' ? result : 'Invalid access code')
       setAccessCode('')
     }
     setLoading(false)

@@ -9,6 +9,7 @@ import MediaFilter from '@/components/client-gallery/MediaFilter'
 import MediaCard from '@/components/client-gallery/MediaCard'
 import Lightbox from '@/components/client-gallery/Lightbox'
 import PhotoCarousel from '@/components/ui/PhotoCarousel'
+import { tooManyTriesMessage } from '@/lib/access/rules'
 
 // Must match ACCESS_CODE_HEADER in lib/client-gallery/access.ts (a server-only module).
 const ACCESS_CODE_HEADER = 'x-gallery-access-code'
@@ -89,7 +90,12 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     }
   }
 
-  const handleAuthenticate = async (code: string): Promise<boolean> => {
+  // 429: too many wrong codes lately (lib/access/guess-limit.ts). The message says how long to wait.
+  const showTooManyTries = async (response: Response) => {
+    setError(await tooManyTriesMessage(response))
+  }
+
+  const handleAuthenticate = async (code: string): Promise<boolean | string> => {
     try {
       const response = await fetch(`/api/client-gallery/${params.galleryId}/authenticate`, {
         method: 'POST',
@@ -97,6 +103,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
         body: JSON.stringify({ accessCode: code })
       })
 
+      if (response.status === 429) return tooManyTriesMessage(response)
       if (response.ok) {
         const data = await response.json()
         if (!data.gallery) return false
@@ -125,6 +132,10 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
 
       if (response.status === 401) {
         lockGallery()
+        return false
+      }
+      if (response.status === 429) {
+        await showTooManyTries(response)
         return false
       }
 
@@ -177,6 +188,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
         body: JSON.stringify({ action: status === 'approved' ? 'approve' : 'reject', reviewer })
       })
       if (response.status === 401) lockGallery()
+      else if (response.status === 429) await showTooManyTries(response)
     } catch {
       // Optimistic update stays; client can retry.
     }
@@ -192,6 +204,8 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
 
       if (response.status === 401) {
         lockGallery()
+      } else if (response.status === 429) {
+        await showTooManyTries(response)
       } else if (response.ok) {
         setGallery(prev => {
           if (!prev) return prev
@@ -223,6 +237,8 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
 
       if (response.status === 401) {
         lockGallery()
+      } else if (response.status === 429) {
+        await showTooManyTries(response)
       } else if (response.ok) {
         const newComment = { id: Date.now().toString(), text, timestamp: new Date() }
         setGallery(prev => {

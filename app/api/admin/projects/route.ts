@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth/authOptions'
 import clientPromise from '@/lib/db/mongodb'
 import type { ClientProject, ProposalStatus } from '@/types/client-portal'
+import { accessCodeError, normalizeAccessCode } from '@/lib/access/rules'
 
 export async function GET() {
   try {
@@ -33,6 +34,20 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await request.json()
+
+    // A new code needs MIN_ACCESS_CODE_LENGTH characters (lib/access/rules.ts). Require Password
+    // follows the code unless the request sets it: a project with no code is public.
+    const accessCode = normalizeAccessCode(data.accessCode)
+    if (accessCode === null) {
+      return NextResponse.json({ error: 'Access code must be text' }, { status: 400 })
+    }
+    const requirePassword =
+      typeof data.settings?.requirePassword === 'boolean' ? data.settings.requirePassword : Boolean(accessCode)
+    const codeError = accessCodeError({ previous: '', next: accessCode, requirePassword })
+    if (codeError) {
+      return NextResponse.json({ error: codeError }, { status: 400 })
+    }
+
     const client = await clientPromise
     const db = client.db('bam_portfolio')
 
@@ -61,7 +76,6 @@ export async function POST(request: NextRequest) {
         allowDownloads: true,
         allowFullSize: false,
         allowSocialSharing: false,
-        requirePassword: data.accessCode ? true : false,
         showMetadata: false,
         layout: 'grid',
         downloadsPerSession: undefined,
@@ -70,9 +84,11 @@ export async function POST(request: NextRequest) {
         showPricing: true,
         showTimeline: true,
         brandColor: data.brandColor || '#2563eb',
-        ...data.settings
+        ...data.settings,
+        // After the spread, so the stored setting is the one the code was checked against.
+        requirePassword
       },
-      accessCode: data.accessCode || undefined,
+      accessCode: accessCode || undefined,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
       status: 'draft' as ProposalStatus,
       statusHistory: [{
