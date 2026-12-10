@@ -100,7 +100,7 @@ export default function AdminGuidePage() {
                   <li><strong>Allow Full-Size Access</strong>: show original resolution images</li>
                   <li><strong>Require Password</strong>: protect with an access code. Every like, comment, approval and download checks the code, not only the first visit</li>
                   <li><strong>Access Code</strong>: the password clients must enter. A new or changed code needs at least 8 characters; <strong>Generate code</strong> makes a 10-character one with no look-alike characters. An older, shorter code keeps working until you change it. With Require Password on, the code cannot be empty</li>
-                  <li><strong>Wrong codes</strong>: after 10 wrong codes from one device in 15 minutes, or 50 wrong codes on one gallery from anyone in an hour, the gallery answers &quot;Too many tries&quot; and waits out the window, even for the right code</li>
+                  <li><strong>Wrong codes</strong>: after 10 wrong codes from one internet connection in 15 minutes, or 50 wrong codes on one gallery from anyone in an hour, the gallery answers &quot;Too many tries&quot; and waits out the window, even for the right code</li>
                   <li><strong>Show Metadata</strong>: display file info on media cards</li>
                   <li><strong>Enable Social Sharing</strong>: allow sharing links from gallery</li>
                   <li><strong>Layout Mode</strong>: grid, masonry, or slideshow</li>
@@ -388,7 +388,7 @@ export default function AdminGuidePage() {
               <div className="border border-gray-200 rounded-md p-4">
                 <h3 className="font-semibold text-gray-800 mb-2">Gallery Access Codes</h3>
                 <p className="text-gray-700">
-                  Always share access codes through a separate channel (text, email) from the gallery or portal link. Codes never appear in the link. If a client sees &quot;Too many tries&quot;, their device has sent 10 wrong codes for that link in 15 minutes, or the link has had 50 wrong codes from anyone in an hour. The wait ends on its own (15 minutes, or an hour). If strangers keep guessing at a client&apos;s link, give it a new code.
+                  Always share access codes through a separate channel (text, email) from the gallery or portal link. Codes never appear in the link. If a client sees &quot;Too many tries&quot;, their internet connection has sent 10 wrong codes for that link in 15 minutes, or the link has had 50 wrong codes from anyone in an hour. The wait ends on its own (15 minutes, or an hour), and a new code does not shorten it. If strangers keep guessing at a client&apos;s link, give it a new generated code: it is far harder to guess than a short older one.
                 </p>
               </div>
               <div className="border border-gray-200 rounded-md p-4">

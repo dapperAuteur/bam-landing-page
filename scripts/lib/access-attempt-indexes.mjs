@@ -1,6 +1,6 @@
 // The indexes for `access_attempts`, the guess limit's failed access-code checks
 // (lib/access/guess-limit.ts). Kept apart from scripts/ensure-access-attempt-indexes.mjs so
-// lib/__tests__/access-attempt-indexes.test.ts can check them against the TypeScript constants
+// lib/__tests__/access-rules.test.ts can check them against the TypeScript constants
 // without a database.
 
 export const DATABASE = 'bam_portfolio'
