@@ -19,8 +19,9 @@ export type PortalEventTypeValue = typeof PortalEventType[keyof typeof PortalEve
 // Portal events carry the project id and what happened, never who: a project has one client of
 // record (client_projects.clientEmail), so the id already says whose portal it was. Until
 // 2026-12-09 these events also stored the client's email (and a portal view the viewer's IP
-// address and user agent), and /api/client-portal/[projectId]/analytics, which has no sign-in
-// check, stored whatever clientEmail its request body named.
+// address and user agent), and /api/client-portal/[projectId]/analytics, which then had no
+// sign-in check (it has had the portal session check since the same day), stored whatever
+// clientEmail its request body named.
 
 export async function trackPortalView(projectId: string): Promise<void> {
   await AnalyticsLogger.trackEvent({

@@ -1,24 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server'
-import clientPromise from '@/lib/db/mongodb'
 import { createClientSession } from '@/lib/auth/client-auth'
 import { trackPortalView } from '@/lib/analytics/portal-analytics'
+import { checkAccessCode } from '@/lib/access/access-code'
+import { clientIpHash } from '@/lib/access/guess-limit'
+import { loadProject, setPortalSessionCookie } from '@/lib/client-portal/access'
 
+/**
+ * Checks a client's access code and starts a portal session (lib/client-portal/access.ts).
+ *
+ * The code must be a non-empty string that matches the stored one, compared in constant time
+ * (lib/access/access-code.ts, shared with the galleries), so a project with no stored code can
+ * never be opened here. Until 2026-12-09 this compared with `!==`, which let a request with no
+ * code into a project with no code. A missing project answers 404 and an expired one 410 before
+ * any code is checked. A wrong code counts toward the guess limit, and too many recent failures
+ * answer 429 before the code is compared.
+ */
 export async function POST(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
   const params = await props.params;
   try {
-    const { accessCode } = await request.json()
-    const client = await clientPromise
-    const db = client.db('bam_portfolio')
-
-    const project = await db.collection('client_projects').findOne({ projectId: params.projectId })
-
-    if (!project || project.accessCode !== accessCode) {
-      return NextResponse.json({ error: 'Invalid access code' }, { status: 401 })
+    let accessCode: unknown = null
+    try {
+      const body: unknown = await request.json()
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        accessCode = (body as Record<string, unknown>).accessCode
+      }
+    } catch {
+      // An unreadable body carries no code, so it fails the check below.
     }
 
-    // Create client session
-    const ipAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-    const { token } = await createClientSession(db, params.projectId, project.clientEmail, ipAddress)
+    const loaded = await loadProject(params.projectId)
+    if (!loaded.ok) return loaded.response
+    const { db, project } = loaded
+
+    const check = await checkAccessCode(db, { kind: 'portal', id: params.projectId }, request, project.accessCode, accessCode)
+    if (!check.ok) return check.response
+
+    const { token } = await createClientSession(db, params.projectId, project.clientEmail, clientIpHash(request))
 
     // Track view if first time
     if (project.status === 'sent') {
@@ -43,19 +60,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     const { accessCode: _, _id, ...safeProject } = project
 
     const response = NextResponse.json({ success: true, project: safeProject })
-
-    // Set session cookie (httpOnly, 3 days)
-    response.cookies.set('client-session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 72 * 60 * 60, // 3 days
-      path: `/portal/${params.projectId}`
-    })
-
+    setPortalSessionCookie(response, params.projectId, token)
     return response
   } catch (error) {
-    console.error('Authentication failed:', error)
+    console.error('Authentication failed:', error instanceof Error ? error.name : 'UnknownError')
     return NextResponse.json({ error: 'Authentication failed' }, { status: 500 })
   }
 }

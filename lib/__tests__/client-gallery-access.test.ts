@@ -17,9 +17,18 @@ interface Write {
   update: Record<string, unknown>;
 }
 
-const { state, writes, notifyInbox, fetchMock } = vi.hoisted(() => {
+interface Attempt {
+  kind: string;
+  resourceId: string;
+  ipHash: string;
+  at: Date;
+}
+
+const { state, writes, attempts, notifyInbox, fetchMock } = vi.hoisted(() => {
   const state = { gallery: null as Record<string, unknown> | null };
   const writes: Write[] = [];
+  // access_attempts: the guess limit's failed checks (lib/access/guess-limit.ts).
+  const attempts: Attempt[] = [];
   const notifyInbox = vi.fn(async (submission: Record<string, unknown>) => {
     void submission;
   });
@@ -27,8 +36,19 @@ const { state, writes, notifyInbox, fetchMock } = vi.hoisted(() => {
     void url;
     return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
   });
-  return { state, writes, notifyInbox, fetchMock };
+  return { state, writes, attempts, notifyInbox, fetchMock };
 });
+
+function matchesAttempt(doc: Attempt, filter: Record<string, unknown>): boolean {
+  for (const [key, value] of Object.entries(filter)) {
+    if (key === "at") {
+      if (doc.at < (value as { $gte: Date }).$gte) return false;
+    } else if (doc[key as keyof Attempt] !== value) {
+      return false;
+    }
+  }
+  return true;
+}
 
 vi.mock("@/lib/inbox/notifyInbox", () => ({ notifyInbox }));
 vi.mock("cloudinary", () => ({
@@ -41,6 +61,15 @@ vi.mock("@/lib/db/mongodb", () => ({
         findOne: async (query: Record<string, unknown>) => {
           if (name !== "client_galleries" || !state.gallery) return null;
           return query.galleryId === state.gallery.galleryId ? structuredClone(state.gallery) : null;
+        },
+        countDocuments: async (filter: Record<string, unknown>) => {
+          if (name !== "access_attempts") throw new Error(`unexpected countDocuments on ${name}`);
+          return attempts.filter((a) => matchesAttempt(a, filter)).length;
+        },
+        insertOne: async (doc: Attempt) => {
+          if (name !== "access_attempts") throw new Error(`unexpected insertOne on ${name}`);
+          attempts.push(doc);
+          return { acknowledged: true };
         },
         updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
           writes.push({ collection: name, filter, update });
@@ -125,6 +154,7 @@ const galleryWrites = () => writes.filter((w) => w.collection === "client_galler
 beforeEach(() => {
   state.gallery = gallery();
   writes.length = 0;
+  attempts.length = 0;
   notifyInbox.mockClear();
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
