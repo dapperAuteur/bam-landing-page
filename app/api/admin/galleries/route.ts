@@ -5,6 +5,7 @@ import clientPromise from '../../../../lib/db/mongodb'
 import { ClientGallery } from '../../../../types/client-gallery'
 import { fireOutboxDrafts } from '@/lib/outbox-trigger'
 import { buildGalleryCaption } from '@/lib/blog/caption'
+import { accessCodeError, normalizeAccessCode } from '@/lib/access/rules'
 
 // GET - Fetch all galleries
 export async function GET() {
@@ -37,6 +38,22 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await request.json()
+
+    // A new code needs MIN_ACCESS_CODE_LENGTH characters; with Require Password off it may be
+    // empty (lib/access/rules.ts).
+    const accessCode = normalizeAccessCode(data.accessCode)
+    if (accessCode === null) {
+      return NextResponse.json({ error: 'Access code must be text' }, { status: 400 })
+    }
+    const codeError = accessCodeError({
+      previous: '',
+      next: accessCode,
+      requirePassword: Boolean(data.settings?.requirePassword),
+    })
+    if (codeError) {
+      return NextResponse.json({ error: codeError }, { status: 400 })
+    }
+
     const client = await clientPromise
     const db = client.db('bam_portfolio')
     
@@ -52,7 +69,7 @@ export async function POST(request: NextRequest) {
       description: data.description,
       photos: [],
       settings: data.settings,
-      accessCode: data.accessCode,
+      accessCode,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
       createdAt: new Date(),
       updatedAt: new Date()

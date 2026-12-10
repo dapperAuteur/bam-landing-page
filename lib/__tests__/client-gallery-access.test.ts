@@ -17,9 +17,22 @@ interface Write {
   update: Record<string, unknown>;
 }
 
-const { state, writes, notifyInbox, fetchMock } = vi.hoisted(() => {
-  const state = { gallery: null as Record<string, unknown> | null };
+interface Attempt {
+  _id?: number;
+  kind: string;
+  resourceId: string;
+  ipHash: string;
+  at: Date;
+}
+
+const { state, writes, attempts, notifyInbox, fetchMock } = vi.hoisted(() => {
+  // The guess limit's IP hash is keyed from this; a made-up test value.
+  process.env.JWT_SECRET = "test-only-gallery-secret-not-real";
+  // failAttempts: access_attempts writes and counts throw, like a database that is down.
+  const state = { gallery: null as Record<string, unknown> | null, failAttempts: false };
   const writes: Write[] = [];
+  // access_attempts: the guess limit's failed checks (lib/access/guess-limit.ts).
+  const attempts: Attempt[] = [];
   const notifyInbox = vi.fn(async (submission: Record<string, unknown>) => {
     void submission;
   });
@@ -27,8 +40,21 @@ const { state, writes, notifyInbox, fetchMock } = vi.hoisted(() => {
     void url;
     return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
   });
-  return { state, writes, notifyInbox, fetchMock };
+  return { state, writes, attempts, notifyInbox, fetchMock };
 });
+
+let nextAttemptId = 0;
+
+function matchesAttempt(doc: Attempt, filter: Record<string, unknown>): boolean {
+  for (const [key, value] of Object.entries(filter)) {
+    if (key === "at") {
+      if (doc.at < (value as { $gte: Date }).$gte) return false;
+    } else if (key !== "_id" && doc[key as keyof Attempt] !== value) {
+      return false;
+    }
+  }
+  return true;
+}
 
 vi.mock("@/lib/inbox/notifyInbox", () => ({ notifyInbox }));
 vi.mock("cloudinary", () => ({
@@ -42,6 +68,26 @@ vi.mock("@/lib/db/mongodb", () => ({
           if (name !== "client_galleries" || !state.gallery) return null;
           return query.galleryId === state.gallery.galleryId ? structuredClone(state.gallery) : null;
         },
+        countDocuments: async (filter: Record<string, unknown>) => {
+          if (name !== "access_attempts") throw new Error(`unexpected countDocuments on ${name}`);
+          if (state.failAttempts) throw new Error("access_attempts unavailable");
+          return attempts.filter((a) => matchesAttempt(a, filter)).length;
+        },
+        insertOne: async (doc: Attempt) => {
+          if (name !== "access_attempts") throw new Error(`unexpected insertOne on ${name}`);
+          if (state.failAttempts) throw new Error("access_attempts unavailable");
+          // Like the driver, give the inserted document an _id.
+          const insertedId = (nextAttemptId += 1);
+          doc._id = insertedId;
+          attempts.push(doc);
+          return { acknowledged: true, insertedId };
+        },
+        deleteOne: async (filter: { _id?: number }) => {
+          if (name !== "access_attempts") throw new Error(`unexpected deleteOne on ${name}`);
+          const index = attempts.findIndex((a) => a._id === filter._id);
+          if (index >= 0) attempts.splice(index, 1);
+          return { deletedCount: index >= 0 ? 1 : 0 };
+        },
         updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
           writes.push({ collection: name, filter, update });
           if (name !== "client_galleries") return { matchedCount: 1 };
@@ -54,10 +100,12 @@ vi.mock("@/lib/db/mongodb", () => ({
 }));
 
 import { ACCESS_CODE_HEADER, accessCodeMatches } from "@/lib/client-gallery/access";
+import { MAX_FAILURES_PER_IP, MAX_FAILURES_PER_RESOURCE, hashIp } from "@/lib/access/guess-limit";
 import { POST as authenticate } from "@/app/api/client-gallery/[galleryId]/authenticate/route";
 import { POST as photoAction } from "@/app/api/client-gallery/[galleryId]/photos/[photoId]/route";
 import { POST as download } from "@/app/api/client-gallery/[galleryId]/download/[photoId]/route";
 import { POST as downloadAll } from "@/app/api/client-gallery/[galleryId]/download-all/route";
+import { GET as getGallery } from "@/app/api/client-gallery/[galleryId]/route";
 
 const GALLERY_ID = "spring-gala-1";
 const PHOTO_ID = "photo-1";
@@ -95,8 +143,8 @@ function gallery(overrides: Record<string, unknown> = {}, settings: Record<strin
   };
 }
 
-function post(path: string, options: { code?: string; rawCode?: string; body?: unknown } = {}): NextRequest {
-  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": "198.51.100.7" };
+function post(path: string, options: { code?: string; rawCode?: string; body?: unknown; ip?: string } = {}): NextRequest {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": options.ip ?? "198.51.100.7" };
   if (options.code !== undefined) headers[ACCESS_CODE_HEADER] = encodeURIComponent(options.code);
   if (options.rawCode !== undefined) headers[ACCESS_CODE_HEADER] = options.rawCode;
   return new NextRequest(`http://localhost${path}`, {
@@ -109,14 +157,14 @@ function post(path: string, options: { code?: string; rawCode?: string; body?: u
 const photoParams = { params: Promise.resolve({ galleryId: GALLERY_ID, photoId: PHOTO_ID }) };
 const galleryParams = { params: Promise.resolve({ galleryId: GALLERY_ID }) };
 
-const act = (body: unknown, code?: string) =>
-  photoAction(post(`/api/client-gallery/${GALLERY_ID}/photos/${PHOTO_ID}`, { body, code }), photoParams);
+const act = (body: unknown, code?: string, ip?: string) =>
+  photoAction(post(`/api/client-gallery/${GALLERY_ID}/photos/${PHOTO_ID}`, { body, code, ip }), photoParams);
 const downloadOne = (code?: string) =>
   download(post(`/api/client-gallery/${GALLERY_ID}/download/${PHOTO_ID}`, { code }), photoParams);
 const downloadZip = (code?: string) =>
   downloadAll(post(`/api/client-gallery/${GALLERY_ID}/download-all`, { code }), galleryParams);
-const unlock = (body: unknown) =>
-  authenticate(post(`/api/client-gallery/${GALLERY_ID}/authenticate`, { body }), galleryParams);
+const unlock = (body: unknown, ip?: string) =>
+  authenticate(post(`/api/client-gallery/${GALLERY_ID}/authenticate`, { body, ip }), galleryParams);
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 
@@ -124,7 +172,9 @@ const galleryWrites = () => writes.filter((w) => w.collection === "client_galler
 
 beforeEach(() => {
   state.gallery = gallery();
+  state.failAttempts = false;
   writes.length = 0;
+  attempts.length = 0;
   notifyInbox.mockClear();
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
@@ -133,6 +183,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   consoleError.mockRestore();
 });
 
@@ -393,5 +444,180 @@ describe("accessCodeMatches", () => {
     expect(accessCodeMatches("  ", "  ")).toBe(false);
     expect(accessCodeMatches(null, null)).toBe(false);
     expect(accessCodeMatches(42, 42)).toBe(false);
+  });
+});
+
+describe("guess limit on access codes", () => {
+  const PER_IP_MESSAGE = "Too many tries. Wait 15 minutes, then try again.";
+  const PER_RESOURCE_MESSAGE = "Too many tries on this link. Wait an hour, then try again.";
+  const start = new Date("2026-12-09T12:00:00Z");
+  const minutes = (n: number) => new Date(start.getTime() + n * 60 * 1000);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+  });
+
+  async function failFromOneIp(count: number, ip = "198.51.100.7") {
+    for (let i = 0; i < count; i++) {
+      expect((await unlock({ accessCode: `wrong-guess-${i}` }, ip)).status).toBe(401);
+    }
+  }
+
+  it("answers the 11th wrong code from one IP within 15 minutes with 429", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    const response = await unlock({ accessCode: "wrong-guess-x" });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("900");
+    expect(await response.json()).toEqual({ error: PER_IP_MESSAGE });
+  });
+
+  it("answers the right code with 429 after the limit, until the window passes", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+    expect((await act({ action: "like" }, CODE)).status).toBe(429);
+    expect(galleryWrites()).toEqual([]);
+
+    vi.setSystemTime(minutes(14));
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+
+    // The window filter alone lets the IP back in; the fake store has no TTL index.
+    vi.setSystemTime(minutes(15.1));
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("counts wrong codes sent to the per-call routes, not only to /authenticate", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP; i++) {
+      expect((await act({ action: "like" }, `wrong-guess-${i}`)).status).toBe(401);
+    }
+    expect((await unlock({ accessCode: CODE })).status).toBe(429);
+    expect((await downloadOne(CODE)).status).toBe(429);
+    expectNothingHappened();
+  });
+
+  it("does not count a call with no code at all", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP + 2; i++) expect((await act({ action: "like" })).status).toBe(401);
+    expect(attempts).toEqual([]);
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("answers the 51st failure across many IPs with 429, for every IP, for an hour", async () => {
+    // Five failures from each of ten IPs: no IP reaches its own limit.
+    for (let ip = 0; ip < MAX_FAILURES_PER_RESOURCE / 5; ip++) {
+      await failFromOneIp(5, `203.0.113.${ip + 1}`);
+    }
+    const fresh = "192.0.2.200";
+    const response = await unlock({ accessCode: "wrong-guess-51" }, fresh);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("3600");
+    expect(await response.json()).toEqual({ error: PER_RESOURCE_MESSAGE });
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(429);
+
+    vi.setSystemTime(minutes(30));
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(429);
+    vi.setSystemTime(minutes(60.1));
+    expect((await unlock({ accessCode: CODE }, fresh)).status).toBe(200);
+  });
+
+  it("keeps each gallery's count separate", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP);
+    expect(attempts.every((a) => a.kind === "gallery" && a.resourceId === GALLERY_ID)).toBe(true);
+    attempts.forEach((a) => (a.resourceId = "another-gallery"));
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+  });
+
+  it("does not let one IP's right code reset another IP's count", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP, "198.51.100.7");
+    expect((await unlock({ accessCode: CODE }, "198.51.100.8")).status).toBe(200);
+    expect((await unlock({ accessCode: CODE }, "198.51.100.7")).status).toBe(429);
+  });
+
+  it("stores a keyed hash of the IP, never the address", async () => {
+    await failFromOneIp(1, "198.51.100.7");
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({ kind: "gallery", resourceId: GALLERY_ID, ipHash: hashIp("198.51.100.7") });
+    expect(attempts[0].ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(attempts[0])).not.toContain("198.51.100.7");
+    // _id is the driver's (the fake store adds one the same way).
+    expect(Object.keys(attempts[0]).filter((key) => key !== "_id").sort()).toEqual(["at", "ipHash", "kind", "resourceId"]);
+  });
+
+  it("compares at most 10 codes from one IP when the guesses arrive at once", async () => {
+    // Before 2026-12-09 the count was read before any failure was written, so a burst of
+    // parallel guesses all saw 0 failures and every one was compared.
+    const burst = Array.from({ length: 30 }, (_, i) => unlock({ accessCode: `parallel-guess-${i}` }));
+    const statuses = (await Promise.all(burst)).map((response) => response.status);
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(MAX_FAILURES_PER_IP);
+    expect(statuses.every((status) => status === 401 || status === 429)).toBe(true);
+    expect(attempts.length).toBeLessThanOrEqual(MAX_FAILURES_PER_IP);
+  });
+
+  it("counts every address in one IPv6 /64 as one IP", async () => {
+    for (let i = 0; i < MAX_FAILURES_PER_IP; i++) {
+      const ip = `2001:db8:1:2::${(i + 1).toString(16)}`;
+      expect((await unlock({ accessCode: `wrong-guess-${i}` }, ip)).status).toBe(401);
+    }
+    expect((await unlock({ accessCode: CODE }, "2001:0db8:0001:0002:abcd:ef01:2345:6789")).status).toBe(429);
+    // The next /64 is another network.
+    expect((await unlock({ accessCode: CODE }, "2001:db8:1:3::1")).status).toBe(200);
+  });
+
+  it("counts an IPv4-mapped IPv6 address as the IPv4 address", async () => {
+    await failFromOneIp(MAX_FAILURES_PER_IP, "198.51.100.7");
+    expect((await unlock({ accessCode: CODE }, "::ffff:198.51.100.7")).status).toBe(429);
+  });
+
+  it("fails closed when the attempts collection is down: 500, even for the right code, and nothing happens", async () => {
+    state.failAttempts = true;
+    expect((await unlock({ accessCode: CODE })).status).toBe(500);
+    expect((await act({ action: "like" }, CODE)).status).toBe(500);
+    expect((await downloadOne(CODE)).status).toBe(500);
+    expectNothingHappened();
+  });
+
+  it("does not keep a row for the right code", async () => {
+    expect((await unlock({ accessCode: CODE })).status).toBe(200);
+    expect((await act({ action: "like" }, CODE)).status).toBe(200);
+    expect(attempts).toEqual([]);
+  });
+
+  it("does not count a public gallery's calls at all", async () => {
+    state.gallery = gallery({}, { requirePassword: false });
+    for (let i = 0; i < MAX_FAILURES_PER_IP + 2; i++) {
+      expect((await act({ action: "like" }, `wrong-guess-${i}`)).status).toBe(200);
+    }
+    expect(attempts).toEqual([]);
+  });
+});
+
+describe("GET /api/client-gallery/[galleryId]", () => {
+  const load = () => getGallery(new NextRequest(`http://localhost/api/client-gallery/${GALLERY_ID}`), galleryParams);
+
+  it("returns only what the code form needs for a protected gallery", async () => {
+    const response = await load();
+    expect(response.status).toBe(200);
+    expect((await response.json()).gallery).toEqual({
+      galleryId: GALLERY_ID,
+      eventName: "Spring Gala",
+      clientName: "Sam Client",
+      settings: { requirePassword: true },
+      photos: [],
+    });
+  });
+
+  it("returns a public gallery whole, without its code or the client's email", async () => {
+    state.gallery = gallery({ description: "Gala night" }, { requirePassword: false });
+    const data = (await (await load()).json()).gallery;
+    expect(data.photos).toHaveLength(1);
+    expect(data.description).toBe("Gala night");
+    expect(data).not.toHaveProperty("accessCode");
+    expect(data).not.toHaveProperty("clientEmail");
+  });
+
+  it("answers 404 and 410 as before", async () => {
+    state.gallery = gallery({ expiresAt: new Date(Date.now() - 1000) });
+    expect((await load()).status).toBe(410);
+    state.gallery = null;
+    expect((await load()).status).toBe(404);
   });
 });

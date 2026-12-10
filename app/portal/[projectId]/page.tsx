@@ -7,6 +7,7 @@ import AccessCodeForm from '@/components/client-gallery/AccessCodeForm'
 import MediaCard from '@/components/client-gallery/MediaCard'
 import MediaFilter from '@/components/client-gallery/MediaFilter'
 import Lightbox from '@/components/client-gallery/Lightbox'
+import { tooManyTriesMessage } from '@/lib/access/rules'
 
 const STATUS_LABELS: Record<ProposalStatus, string> = {
   draft: 'Draft', sent: 'Sent', viewed: 'Viewed',
@@ -23,6 +24,7 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
   const [activeFilter, setActiveFilter] = useState<MediaType | 'all'>('all')
   const [respondNote, setRespondNote] = useState('')
   const [responding, setResponding] = useState(false)
+  const [lockNotice, setLockNotice] = useState<string | null>(null)
 
   useEffect(() => { fetchProject() }, [params.projectId])
 
@@ -30,6 +32,16 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
     try {
       setLoading(true)
       const response = await fetch(`/api/client-portal/${params.projectId}`)
+      // 401: a protected project and no session yet. The body carries the project and client
+      // name for the access-code form, and nothing else.
+      if (response.status === 401) {
+        const data = await response.json().catch(() => null)
+        if (data?.project) {
+          setProject(data.project)
+          setAuthenticated(false)
+          return
+        }
+      }
       if (!response.ok) {
         if (response.status === 410) setError('This project link has expired')
         else if (response.status === 404) setError('Project not found')
@@ -46,16 +58,21 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
     }
   }
 
-  const handleAuthenticate = async (code: string): Promise<boolean> => {
+  // The answer sets an httpOnly session cookie that every later portal call sends.
+  const handleAuthenticate = async (code: string): Promise<boolean | string> => {
     try {
       const response = await fetch(`/api/client-portal/${params.projectId}/authenticate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accessCode: code })
       })
+      if (response.status === 429) return tooManyTriesMessage(response)
+      if (response.status === 410) return 'This project link has expired'
       if (response.ok) {
         const data = await response.json()
         setProject(data.project)
+        setLockNotice(null)
+        setError(null)
         setAuthenticated(true)
         return true
       }
@@ -67,6 +84,7 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
 
   const handleRespond = async (status: 'approved' | 'rejected' | 'revised') => {
     setResponding(true)
+    setError(null)
     try {
       const response = await fetch(`/api/client-portal/${params.projectId}/respond`, {
         method: 'POST',
@@ -76,6 +94,15 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
       if (response.ok) {
         setProject(prev => prev ? { ...prev, status } : null)
         setRespondNote('')
+      } else if (response.status === 401) {
+        // The session ended (it lasts 3 days, and a new access code ends it). The note stays
+        // typed in, so the client can send it again after entering the code.
+        setLockNotice('Enter your access code again to send your response.')
+        setAuthenticated(false)
+      } else if (response.status === 429) {
+        setError(await tooManyTriesMessage(response))
+      } else {
+        setError('Failed to submit response')
       }
     } catch {
       setError('Failed to submit response')
@@ -136,6 +163,7 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
         eventName={project.projectName}
         clientName={project.clientName}
         onAuthenticate={handleAuthenticate}
+        notice={lockNotice}
       />
     )
   }
@@ -296,6 +324,9 @@ export default function ClientPortalPage(props: { params: Promise<{ projectId: s
         {project.settings?.allowApproval && !['approved', 'rejected'].includes(project.status) && (
           <section className="bg-white rounded-lg shadow-sm p-6 border-2" style={{ borderColor: brandColor }}>
             <h2 className="text-xl font-bold text-gray-900 mb-4">Your Response</h2>
+            {error && (
+              <p className="text-red-600 text-sm mb-3" role="alert">{error}</p>
+            )}
             <textarea
               value={respondNote}
               onChange={(e) => setRespondNote(e.target.value)}

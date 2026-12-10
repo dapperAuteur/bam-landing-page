@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth/authOptions'
 import clientPromise from '@/lib/db/mongodb'
 import { v2 as cloudinary } from 'cloudinary'
+import { checkAccessCodeUpdate } from '@/lib/access/admin-code-update'
 
 export async function GET(request: NextRequest, props: { params: Promise<{ projectId: string }> }) {
   const params = await props.params;
@@ -41,6 +42,17 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ proje
 
     const { _id, projectId, createdAt, statusHistory, ...updateData } = data
 
+    // The code rule (lib/access/admin-code-update.ts): a new or changed code needs 8 characters,
+    // an unchanged one passes at any length, and no dotted or $ field name gets past it.
+    const codeCheck = await checkAccessCodeUpdate(
+      db.collection('client_projects'),
+      { projectId: params.projectId },
+      updateData,
+      'Project not found'
+    )
+    if (!codeCheck.ok) return codeCheck.response
+    const { codeChanged } = codeCheck
+
     const result = await db.collection('client_projects').updateOne(
       { projectId: params.projectId },
       { $set: { ...updateData, updatedAt: new Date() } }
@@ -48,6 +60,13 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ proje
 
     if (result.matchedCount === 0) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    }
+
+    // A new code signs out everyone who opened the portal with the old one: their next request
+    // gets 401 and the code form. The session's code tag (lib/client-portal/access.ts) already
+    // refuses them; this removes the rows.
+    if (codeChanged) {
+      await db.collection('client_sessions').deleteMany({ projectId: params.projectId })
     }
 
     return NextResponse.json({ success: true })

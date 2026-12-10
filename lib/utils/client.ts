@@ -1,4 +1,3 @@
-import { NextRequest } from 'next/server'
 import { isInboxEmail } from '@/lib/forms/inboxFields'
 // import { clsx, type ClassValue } from "clsx"
 // import { twMerge } from "tailwind-merge"
@@ -8,7 +7,8 @@ import { isInboxEmail } from '@/lib/forms/inboxFields'
 // }
 
 // All your other utility functions EXCEPT the auth ones
-export function getClientIp(request: NextRequest): string {
+// Any request with headers (a NextRequest is one), so lib/access/guess-limit.ts can pass a Request.
+export function getClientIp(request: Pick<Request, 'headers'>): string {
   // Check forwarded headers first (for proxies, load balancers, CDNs)
   const forwardedFor = request.headers.get('x-forwarded-for')
   if (forwardedFor) {

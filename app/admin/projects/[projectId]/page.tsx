@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from 'react';
 import type { ClientProject, ProposalContent, PricingLineItem, TimelineItem, DeliverableItem } from '@/types/client-portal'
+import AccessCodeField from '@/components/admin/AccessCodeField'
 
 export default function AdminProjectEditorPage(props: { params: Promise<{ projectId: string }> }) {
   const params = use(props.params);
@@ -396,24 +397,37 @@ function ProposalEditor({ proposal, onSave, saving }: { proposal: ProposalConten
 
 function SettingsEditor({ project, onSave }: { project: ClientProject; onSave: () => void }) {
   const [settings, setSettings] = useState(project.settings)
+  const [accessCode, setAccessCode] = useState(project.accessCode || '')
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
-  const handleSave = async () => {
+  // A form, so the browser applies the code field's minLength and required before the PUT. The
+  // server checks the same rule and says why it refused (lib/access/rules.ts).
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
     setSaving(true)
+    setSaveError(null)
     try {
-      await fetch(`/api/admin/projects/${project.projectId}`, {
+      const response = await fetch(`/api/admin/projects/${project.projectId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings })
+        body: JSON.stringify({ settings, accessCode })
       })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        setSaveError(data.error || 'Failed to save the settings.')
+        return
+      }
       onSave()
+    } catch {
+      setSaveError('Failed to save the settings.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="space-y-6">
+    <form onSubmit={handleSave} className="space-y-6">
       <div className="grid grid-cols-2 gap-4">
         {[
           { key: 'allowDownloads', label: 'Allow Downloads' },
@@ -459,15 +473,29 @@ function SettingsEditor({ project, onSave }: { project: ClientProject; onSave: (
         </div>
       </div>
 
+      <AccessCodeField
+        id="projectAccessCode"
+        value={accessCode}
+        onChange={setAccessCode}
+        required={Boolean(settings.requirePassword)}
+      />
+      <p className="text-xs text-gray-500 -mt-4">
+        A new code signs the client out of the portal; they enter the new one on their next visit.
+      </p>
+
+      {saveError && (
+        <p className="text-red-600 text-sm" role="alert">{saveError}</p>
+      )}
+
       <div className="flex justify-end">
         <button
-          onClick={handleSave}
+          type="submit"
           disabled={saving}
           className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400"
         >
           {saving ? 'Saving...' : 'Save Settings'}
         </button>
       </div>
-    </div>
+    </form>
   )
 }
