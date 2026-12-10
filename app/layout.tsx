@@ -60,7 +60,7 @@ export default function RootLayout({
     name: 'Brand Anthony McDonald',
     url: 'https://brandanthonymcdonald.com',
     jobTitle: 'Developer Relations, Voiceover Artist & Business Consultant',
-    description: 'Developer advocate, voiceover artist, and strategic business consultant.',
+    description: 'Developer relations, voiceover artist, and strategic business consultant.',
     sameAs: [
       'https://l.awews.com/brand-am-linkedin',
       'https://i.brandanthonymcdonald.com/github-profile',

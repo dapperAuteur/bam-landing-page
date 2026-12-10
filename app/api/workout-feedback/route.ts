@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MongoClient, Db } from 'mongodb'
 import { WorkoutFeedbackFormData, WorkoutFeedbackResponse, WorkoutFeedbackSubmission } from '../../../types/workout-feedback'
 import { logWorkoutFeedbackEvent, checkWorkoutFeedbackRateLimit } from '../../../lib/logging/workout-feedback-logger'
-import { getClientIp } from '@/lib/utils/client'
+import { getClientIp, isValidEmail } from '@/lib/utils/client'
 
 let client: MongoClient
 let db: Db
@@ -92,10 +92,10 @@ function validateFormData(data: WorkoutFeedbackFormData): { isValid: boolean; er
     errors.feedback = 'Feedback cannot exceed 1000 characters'
   }
 
-  // Optional email validation
+  // Optional email validation, with the same check as the site's other forms and the WitUS
+  // Inbox (lib/forms/inboxFields.ts).
   if (data.email && data.email.trim().length > 0) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(data.email.trim())) {
+    if (!isValidEmail(data.email.trim())) {
       errors.email = 'Please enter a valid email address'
     }
   }
@@ -118,8 +118,7 @@ export async function POST(request: NextRequest) {
       await logWorkoutFeedbackEvent({
         event: 'workout_feedback_failure',
         status: 'failure',
-        reason: 'Invalid JSON in request body',
-        ipAddress
+        reason: 'Invalid JSON in request body'
       })
 
       return NextResponse.json({
@@ -134,8 +133,7 @@ export async function POST(request: NextRequest) {
       await logWorkoutFeedbackEvent({
         event: 'workout_feedback_rate_limit',
         status: 'failure',
-        reason: rateLimitCheck.reason,
-        ipAddress
+        reason: rateLimitCheck.reason
       })
 
       return NextResponse.json({
@@ -153,7 +151,6 @@ export async function POST(request: NextRequest) {
           event: 'workout_feedback_failure',
           status: 'failure',
           reason: 'reCAPTCHA verification failed',
-          ipAddress,
           metadata: { recaptchaScore: recaptchaResult.score }
         })
 
@@ -187,8 +184,6 @@ export async function POST(request: NextRequest) {
         event: 'workout_feedback_validation_error',
         status: 'failure',
         reason: 'Form validation failed',
-        email: formData.email,
-        ipAddress,
         metadata: { validationErrors: validation.errors }
       })
 
@@ -217,8 +212,6 @@ export async function POST(request: NextRequest) {
       await logWorkoutFeedbackEvent({
         event: 'workout_feedback_success',
         status: 'success',
-        email: formData.email,
-        ipAddress,
         metadata: {
           submissionId: result.insertedId.toString(),
           category: formData.activity.category,
@@ -239,8 +232,7 @@ export async function POST(request: NextRequest) {
       event: 'workout_feedback_failure',
       status: 'failure',
       reason: 'Server error',
-      ipAddress,
-      metadata: { error: String(error) }
+      metadata: { error: error instanceof Error ? error.name : 'UnknownError' }
     })
 
     return NextResponse.json({

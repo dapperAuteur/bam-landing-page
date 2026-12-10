@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     const unauthorized = await assertAdminOrUnauthorized()
     if (unauthorized) return unauthorized
 
-    await Logger.info(LogContext.SYSTEM, 'Admin workout feedback submissions request', { request })
+    await Logger.info(LogContext.SYSTEM, 'Admin workout feedback submissions request')
 
     const db = await connectToDatabase()
     const collection = db.collection<WorkoutFeedbackSubmission>('workout_feedback_submissions')
@@ -90,7 +90,6 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     await Logger.error(LogContext.SYSTEM, 'Admin workout feedback submissions error', {
-      request,
       metadata: { error: String(error) }
     })
 

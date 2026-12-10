@@ -98,8 +98,9 @@ export default function AdminGuidePage() {
                 <ul className="list-disc list-inside space-y-2 text-gray-700 ml-2">
                   <li><strong>Allow Downloads</strong>: let clients download individual files</li>
                   <li><strong>Allow Full-Size Access</strong>: show original resolution images</li>
-                  <li><strong>Require Password</strong>: protect with an access code</li>
-                  <li><strong>Access Code</strong>: the password clients must enter</li>
+                  <li><strong>Require Password</strong>: protect with an access code. Every like, comment, approval and download checks the code, not only the first visit</li>
+                  <li><strong>Access Code</strong>: the password clients must enter. A new or changed code needs at least 8 characters; <strong>Generate code</strong> makes a 10-character one with no look-alike characters. An older, shorter code keeps working until you change it. With Require Password on, the code cannot be empty</li>
+                  <li><strong>Wrong codes</strong>: after 10 wrong codes from one internet connection in 15 minutes, or 50 wrong codes on one gallery from anyone in an hour, the gallery answers &quot;Too many tries&quot; and waits out the window, even for the right code</li>
                   <li><strong>Show Metadata</strong>: display file info on media cards</li>
                   <li><strong>Enable Social Sharing</strong>: allow sharing links from gallery</li>
                   <li><strong>Layout Mode</strong>: grid, masonry, or slideshow</li>
@@ -156,7 +157,7 @@ export default function AdminGuidePage() {
                       <li><strong>Description</strong>: brief overview</li>
                       <li><strong>Service Category</strong>: Voiceover, AI Consulting, Business Consulting, Sports Photography, Photography, Content Creation, Dev Relations, or Combination</li>
                       <li><strong>Project Type</strong>: Proposal, Gallery, Deliverable, or Mixed</li>
-                      <li><strong>Access Code</strong>: optional password for portal access</li>
+                      <li><strong>Access Code</strong>: optional password for portal access, at least 8 characters (<strong>Generate code</strong> makes one). With no code, the portal is public to anyone with the link</li>
                       <li><strong>Brand Color</strong>: custom hex color for the client-facing portal</li>
                     </ul>
                   </li>
@@ -200,6 +201,7 @@ export default function AdminGuidePage() {
                       <li><strong>Show Pricing</strong>: display pricing section to clients</li>
                       <li><strong>Show Timeline</strong>: display timeline section</li>
                       <li><strong>Require Password</strong>: protect with access code</li>
+                      <li><strong>Access Code</strong>: set or change the portal code (at least 8 characters for a new one). A new code signs the client out; they enter the new one on their next visit</li>
                       <li><strong>Brand Color</strong>: custom accent color on portal</li>
                       <li><strong>Company Name</strong>: displayed in portal header</li>
                     </ul>
@@ -254,7 +256,7 @@ export default function AdminGuidePage() {
                 <h3 className="text-lg font-semibold text-gray-800 mb-3">Client Experience</h3>
                 <p className="text-gray-600 mb-2">When a client opens the portal link:</p>
                 <ol className="list-decimal list-inside space-y-2 text-gray-700">
-                  <li>If password-protected, they enter the access code</li>
+                  <li>If password-protected, they enter the access code. It keeps them signed in for 3 days; after 10 wrong codes in 15 minutes the portal asks them to wait</li>
                   <li>They see a branded proposal with your custom color and company name</li>
                   <li>Proposal sections displayed in order: Cover Letter, Scope of Work, Deliverables (with status badges), Pricing Table, Timeline (with phase status), Media Gallery, Terms &amp; Conditions</li>
                   <li>At the bottom, they can respond:
@@ -386,7 +388,7 @@ export default function AdminGuidePage() {
               <div className="border border-gray-200 rounded-md p-4">
                 <h3 className="font-semibold text-gray-800 mb-2">Gallery Access Codes</h3>
                 <p className="text-gray-700">
-                  Always share access codes through a separate channel (text, email) from the gallery link for better security. Access codes are stored securely and never exposed in the gallery URL.
+                  Always share access codes through a separate channel (text, email) from the gallery or portal link. Codes never appear in the link. If a client sees &quot;Too many tries&quot;, their internet connection has sent 10 wrong codes for that link in 15 minutes, or the link has had 50 wrong codes from anyone in an hour. The wait ends on its own (15 minutes, or an hour), and a new code does not shorten it. If strangers keep guessing at a client&apos;s link, give it a new generated code: it is far harder to guess than a short older one.
                 </p>
               </div>
               <div className="border border-gray-200 rounded-md p-4">

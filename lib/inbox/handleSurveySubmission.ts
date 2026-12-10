@@ -7,6 +7,7 @@ import { cleanText, normalizeEmail } from "@/lib/forms/inboxFields";
 import { verifyRecaptcha } from "@/lib/recaptcha/verify";
 import { checkFormRateLimit } from "@/lib/inbox/formRateLimit";
 import { submitToInbox } from "@/lib/inbox/signedFetch";
+import { inboxFailureLog } from "@/lib/inbox/inboxError";
 
 export const SURVEY_FORM_TYPE = "client-intake";
 
@@ -331,9 +332,9 @@ export async function handleSurveySubmission(
   } catch (error) {
     audit.inboxStatus = "error";
     audit.inboxError = error instanceof Error ? error.message : String(error);
-    // The Inbox answers a refusal with `{"ok":false}` only, so the message holds no payload.
+    // The form type and the Inbox's HTTP status only, never the thrown message.
     await Logger.error(LogContext.SYSTEM, "intake form: Inbox dispatch failed", {
-      metadata: { formType: SURVEY_FORM_TYPE, error: audit.inboxError },
+      metadata: inboxFailureLog(SURVEY_FORM_TYPE, error),
     });
   }
 

@@ -7,6 +7,7 @@ import { cleanText, normalizeEmail } from "@/lib/forms/inboxFields";
 import { verifyRecaptcha } from "@/lib/recaptcha/verify";
 import { checkFormRateLimit } from "@/lib/inbox/formRateLimit";
 import { submitToInbox } from "@/lib/inbox/signedFetch";
+import { inboxFailureLog } from "@/lib/inbox/inboxError";
 
 export type IntakeFormType = "hire" | "partner";
 
@@ -216,9 +217,9 @@ export async function handleIntakeSubmission(
   } catch (error) {
     audit.inboxStatus = "error";
     audit.inboxError = error instanceof Error ? error.message : String(error);
-    // The Inbox answers a refusal with `{"ok":false}` only, so the message holds no payload.
+    // The form type and the Inbox's HTTP status only, never the thrown message.
     await Logger.error(LogContext.SYSTEM, `${formType} form: Inbox dispatch failed`, {
-      metadata: { formType, error: audit.inboxError },
+      metadata: inboxFailureLog(formType, error),
     });
   }
 

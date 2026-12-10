@@ -43,7 +43,8 @@ const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, lo
     );
     const submitToInbox = vi.fn<(submission: InboxSubmissionArg) => Promise<{ ok: boolean; id: string }>>(
       async () => {
-        if (state.inboxFails) throw new Error("Inbox ingest failed: 400");
+        // The shape signedFetch threw before 2026-12-09: the status plus the response body.
+        if (state.inboxFails) throw new Error('Inbox ingest failed: 400 {"ok":false,"echo":"robin@example.com"}');
         return { ok: true, id: "inbox-789" };
       }
     );
@@ -229,6 +230,11 @@ describe("POST /api/forms/intake", () => {
     expect(response.status).toBe(502);
     expect(insertOne.mock.calls[0][0]).toMatchObject({ inboxStatus: "error" });
     expect(logInfo).not.toHaveBeenCalled();
+    expect(logError.mock.calls[0][2]?.metadata).toEqual({
+      formType: "client-intake",
+      httpStatus: null,
+      failure: "unknown",
+    });
     expectNoPersonalDataLogged();
   });
 

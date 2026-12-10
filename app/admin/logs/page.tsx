@@ -22,8 +22,8 @@ interface ContactLog {
   event: string
   email?: string
   serviceType?: string
-  ipAddress: string
-  userAgent: string
+  ipAddress?: string
+  userAgent?: string
   status: "success" | "failure" | "spam"
   reason?: string
   formData?: any
@@ -114,13 +114,18 @@ const LogsViewer = ({ logs, loading }: LogsViewerProps) => {
                     }
                   </p>
                   <div className="grid grid-cols-2 gap-4 text-xs text-gray-500">
-                    <div>
-                      <span className="font-medium">IP:</span> {log.ipAddress || 'N/A'}
-                    </div>
-                    <div>
-                      <span className="font-medium">User Agent:</span> 
-                      <span className="truncate ml-1">{log.userAgent || 'N/A'}</span>
-                    </div>
+                    {/* Rows written before 2026-12-09 only; new rows hold no IP address or user agent. */}
+                    {log.ipAddress && (
+                      <div>
+                        <span className="font-medium">IP:</span> {log.ipAddress}
+                      </div>
+                    )}
+                    {log.userAgent && (
+                      <div>
+                        <span className="font-medium">User Agent:</span>
+                        <span className="truncate ml-1">{log.userAgent}</span>
+                      </div>
+                    )}
                     {isContactLog && log.serviceType && (
                       <div>
                         <span className="font-medium">Service:</span> {log.serviceType}

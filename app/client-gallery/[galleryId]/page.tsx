@@ -9,6 +9,10 @@ import MediaFilter from '@/components/client-gallery/MediaFilter'
 import MediaCard from '@/components/client-gallery/MediaCard'
 import Lightbox from '@/components/client-gallery/Lightbox'
 import PhotoCarousel from '@/components/ui/PhotoCarousel'
+import { tooManyTriesMessage } from '@/lib/access/rules'
+
+// Must match ACCESS_CODE_HEADER in lib/client-gallery/access.ts (a server-only module).
+const ACCESS_CODE_HEADER = 'x-gallery-access-code'
 
 interface ClientGalleryPageProps {
   params: Promise<{ galleryId: string }>
@@ -25,6 +29,26 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
   const [activeFilter, setActiveFilter] = useState<MediaType | 'all'>('all')
   const [showSlideshow, setShowSlideshow] = useState(false)
   const [reviewer, setReviewer] = useState('')
+  // The code that unlocked this gallery. Kept in memory only (never localStorage) and sent on
+  // every photo action and download, because the API checks it on each call.
+  const [accessCode, setAccessCode] = useState<string | null>(null)
+  const [lockNotice, setLockNotice] = useState<string | null>(null)
+
+  const galleryHeaders = (extra: Record<string, string> = {}): Record<string, string> =>
+    accessCode ? { ...extra, [ACCESS_CODE_HEADER]: encodeURIComponent(accessCode) } : extra
+
+  // A 401 means the code is missing or no longer matches (BAM changed it, or turned the
+  // password on). Hide the photos and send the viewer back to the code form.
+  const lockGallery = () => {
+    setAccessCode(null)
+    setAuthenticated(false)
+    setSelectedItem(null)
+    setShowSlideshow(false)
+    setGallery(prev =>
+      prev ? { ...prev, photos: [], settings: { ...prev.settings, requirePassword: true } } : prev
+    )
+    setLockNotice('Enter your access code again to keep viewing this gallery.')
+  }
 
   // Remember the reviewer's name per gallery so approvals are attributed.
   useEffect(() => {
@@ -66,7 +90,12 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     }
   }
 
-  const handleAuthenticate = async (code: string): Promise<boolean> => {
+  // 429: too many wrong codes lately (lib/access/guess-limit.ts). The message says how long to wait.
+  const showTooManyTries = async (response: Response) => {
+    setError(await tooManyTriesMessage(response))
+  }
+
+  const handleAuthenticate = async (code: string): Promise<boolean | string> => {
     try {
       const response = await fetch(`/api/client-gallery/${params.galleryId}/authenticate`, {
         method: 'POST',
@@ -74,10 +103,14 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
         body: JSON.stringify({ accessCode: code })
       })
 
+      if (response.status === 429) return tooManyTriesMessage(response)
+      if (response.status === 410) return 'Gallery has expired'
       if (response.ok) {
         const data = await response.json()
         if (!data.gallery) return false
         setGallery(data.gallery)
+        setAccessCode(code)
+        setLockNotice(null)
         setAuthenticated(true)
         return true
       }
@@ -87,14 +120,25 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     }
   }
 
-  const handleDownload = async (item: ClientMedia) => {
-    if (!gallery?.settings.allowDownloads) return
+  // Returns false when the download loop should stop (the gallery locked itself).
+  const handleDownload = async (item: ClientMedia): Promise<boolean> => {
+    if (!gallery?.settings.allowDownloads) return false
 
     try {
       const mediaId = item.cloudinaryId || item.id
       const response = await fetch(`/api/client-gallery/${params.galleryId}/download/${encodeURIComponent(mediaId)}`, {
-        method: 'POST'
+        method: 'POST',
+        headers: galleryHeaders()
       })
+
+      if (response.status === 401) {
+        lockGallery()
+        return false
+      }
+      if (response.status === 429) {
+        await showTooManyTries(response)
+        return false
+      }
 
       if (response.ok) {
         const blob = await response.blob()
@@ -113,6 +157,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     } catch {
       setError('Download failed. Please try again.')
     }
+    return true
   }
 
   const downloadAll = async () => {
@@ -121,7 +166,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     setDownloadingAll(true)
     try {
       for (const item of gallery.photos) {
-        await handleDownload(item)
+        if (!(await handleDownload(item))) break
         await new Promise(resolve => setTimeout(resolve, 500))
       }
     } catch {
@@ -138,11 +183,13 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     setGallery(prev => (prev ? { ...prev, photos: prev.photos.map(apply) } : prev))
     setSelectedItem(prev => (prev && prev.id === itemId ? { ...prev, approvalStatus: status } : prev))
     try {
-      await fetch(`/api/client-gallery/${params.galleryId}/photos/${itemId}`, {
+      const response = await fetch(`/api/client-gallery/${params.galleryId}/photos/${itemId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: galleryHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: status === 'approved' ? 'approve' : 'reject', reviewer })
       })
+      if (response.status === 401) lockGallery()
+      else if (response.status === 429) await showTooManyTries(response)
     } catch {
       // Optimistic update stays; client can retry.
     }
@@ -152,11 +199,15 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     try {
       const response = await fetch(`/api/client-gallery/${params.galleryId}/photos/${itemId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: galleryHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'like' })
       })
 
-      if (response.ok) {
+      if (response.status === 401) {
+        lockGallery()
+      } else if (response.status === 429) {
+        await showTooManyTries(response)
+      } else if (response.ok) {
         setGallery(prev => {
           if (!prev) return prev
           const updatedPhotos = prev.photos.map(p =>
@@ -181,11 +232,15 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
     try {
       const response = await fetch(`/api/client-gallery/${params.galleryId}/photos/${itemId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: galleryHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ action: 'comment', comment: text, reviewer })
       })
 
-      if (response.ok) {
+      if (response.status === 401) {
+        lockGallery()
+      } else if (response.status === 429) {
+        await showTooManyTries(response)
+      } else if (response.ok) {
         const newComment = { id: Date.now().toString(), text, timestamp: new Date() }
         setGallery(prev => {
           if (!prev) return prev
@@ -248,6 +303,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
         eventName={gallery.eventName}
         clientName={gallery.clientName}
         onAuthenticate={handleAuthenticate}
+        notice={lockNotice}
       />
     )
   }

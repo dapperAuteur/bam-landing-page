@@ -1,6 +1,11 @@
 // lib/logging/workout-feedback-logger.ts
 import { MongoClient } from 'mongodb'
 
+/**
+ * One row in `workout_feedback_logs`. Since 2026-12-09 a row holds the event, its outcome and
+ * non-personal metadata only; `email`, `ipAddress` and `userAgent` exist on older rows only.
+ * The rate limiter counts `workout_feedback_submissions`, never this log.
+ */
 export interface WorkoutFeedbackLog {
   _id?: string
   event: 'workout_feedback_success' | 'workout_feedback_failure' | 'workout_feedback_validation_error' | 'workout_feedback_rate_limit'
@@ -27,17 +32,23 @@ async function connectToDatabase() {
   return client.db('bam_portfolio')
 }
 
-export async function logWorkoutFeedbackEvent(log: Omit<WorkoutFeedbackLog, 'timestamp'>) {
+/** What a caller may log: identifiers only, no email, IP address or user agent. */
+export type WorkoutFeedbackLogInput = Pick<WorkoutFeedbackLog, 'event' | 'status' | 'reason' | 'metadata'>
+
+export async function logWorkoutFeedbackEvent(log: WorkoutFeedbackLogInput) {
   try {
     const db = await connectToDatabase()
     const collection = db.collection<WorkoutFeedbackLog>('workout_feedback_logs')
 
     await collection.insertOne({
-      ...log,
+      event: log.event,
+      status: log.status,
+      reason: log.reason,
+      metadata: log.metadata,
       timestamp: new Date()
     })
   } catch (error) {
-    console.error('Failed to log workout feedback event:', error)
+    console.error('Failed to log workout feedback event:', error instanceof Error ? error.name : 'UnknownError')
   }
 }
 
@@ -64,7 +75,7 @@ export async function checkWorkoutFeedbackRateLimit(ipAddress: string): Promise<
 
     return { isLimited: false }
   } catch (error) {
-    console.error('Rate limit check failed:', error)
+    console.error('Rate limit check failed:', error instanceof Error ? error.name : 'UnknownError')
     return { isLimited: false }
   }
 }

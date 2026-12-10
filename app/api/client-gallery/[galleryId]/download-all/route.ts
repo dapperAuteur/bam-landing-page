@@ -1,16 +1,17 @@
 import archiver from 'archiver'
 import { NextRequest, NextResponse } from 'next/server'
-import clientPromise from './../../../../../lib/db/mongodb'
 import { checkDownloadRateLimit, recordDownload } from './../../../../../lib/utils/download-rate-limit'
+import { requireGalleryAccess } from '@/lib/client-gallery/access'
 
 export async function POST(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
   try {
-    const client = await clientPromise
-    const db = client.db('bam_portfolio')
-    const gallery = await db.collection('client_galleries').findOne({ galleryId: params.galleryId })
+    // Access code first (404 / 410 / 401), so a protected gallery is never zipped without it.
+    const access = await requireGalleryAccess(request, params.galleryId)
+    if (!access.ok) return access.response
+    const { db, gallery } = access
 
-    if (!gallery?.settings.allowDownloads) {
+    if (!gallery.settings?.allowDownloads) {
       return NextResponse.json({ error: 'Downloads not allowed' }, { status: 403 })
     }
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
 
     archive.on('data', (chunk) => chunks.push(chunk))
 
-    for (const photo of gallery.photos) {
+    for (const photo of gallery.photos ?? []) {
       const response = await fetch(photo.originalUrl)
       const buffer = await response.arrayBuffer()
       const ext = photo.metadata?.format || photo.mimeType?.split('/').pop() || 'jpg'

@@ -32,9 +32,10 @@ export interface AuthLog {
   _id?: ObjectId;
   event: AuthEventType;
   userId?: string;
+  /** Rows written before 2026-12-09 only; new rows hold no email, IP address or user agent. */
   email?: string;
-  ipAddress: string;
-  userAgent: string;
+  ipAddress?: string;
+  userAgent?: string;
   status: "success" | "failure";
   reason?: string;
   metadata?: Record<string, any>;

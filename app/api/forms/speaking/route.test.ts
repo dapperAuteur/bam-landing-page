@@ -36,7 +36,8 @@ const { state, verifyRecaptcha, checkFormRateLimit, submitToInbox, insertOne, lo
     );
     const submitToInbox = vi.fn<(submission: InboxSubmissionArg) => Promise<{ ok: boolean; id: string }>>(
       async () => {
-        if (state.inboxFails) throw new Error("Inbox ingest failed: 401");
+        // The shape signedFetch threw before 2026-12-09: the status plus the response body.
+        if (state.inboxFails) throw new Error('Inbox ingest failed: 401 {"ok":false,"echo":"sam@example.com"}');
         return { ok: true, id: "inbox-123" };
       }
     );
@@ -278,6 +279,12 @@ describe("POST /api/forms/speaking", () => {
     expect(json.message).toContain("contact@brandanthonymcdonald.com");
     expect(insertOne).toHaveBeenCalledTimes(1);
     expect(insertOne.mock.calls[0][0]).toMatchObject({ inboxStatus: "error" });
+    expect(logError.mock.calls[0][2]?.metadata).toEqual({
+      formType: "speaking-invite",
+      httpStatus: null,
+      failure: "unknown",
+    });
+    expectNoPersonalDataLogged();
   });
 
   it("rejects a body that is not JSON", async () => {

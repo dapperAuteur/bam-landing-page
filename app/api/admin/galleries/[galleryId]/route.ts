@@ -5,6 +5,7 @@ import clientPromise from '../../../../../lib/db/mongodb'
 import { v2 as cloudinary } from 'cloudinary';
 import { libraryFilesUnder, releaseGalleryReference } from '@/lib/photos/references'
 import { galleryFilesToDelete } from '@/lib/photos/usage'
+import { checkAccessCodeUpdate } from '@/lib/access/admin-code-update'
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
@@ -19,6 +20,17 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ galle
     const db = client.db('bam_portfolio')
     
     const { _id, ...updateData } = data
+
+    // The code rule (lib/access/admin-code-update.ts): a new or changed code needs 8 characters,
+    // an unchanged one passes at any length, and no dotted or $ field name gets past it.
+    const codeCheck = await checkAccessCodeUpdate(
+      db.collection('client_galleries'),
+      { galleryId: params.galleryId },
+      updateData,
+      'Gallery not found'
+    )
+    if (!codeCheck.ok) return codeCheck.response
+
     await db.collection('client_galleries').updateOne(
       { galleryId: params.galleryId },
       { $set: { ...updateData, updatedAt: new Date() } }
