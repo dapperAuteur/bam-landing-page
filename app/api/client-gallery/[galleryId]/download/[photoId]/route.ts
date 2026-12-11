@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { v2 as cloudinary } from 'cloudinary'
 import { checkDownloadRateLimit, recordDownload } from '../../../../../../lib/utils/download-rate-limit'
 import { requireGalleryAccess } from '@/lib/client-gallery/access'
+import { laptopContentType, laptopCopyUrl, laptopFormat, usesLaptopCopy } from '@/lib/client-gallery/laptop-copy'
 
 // Configure Cloudinary
 cloudinary.config({
@@ -60,7 +61,12 @@ export async function POST(
       return NextResponse.json({ error: 'Photo not found' }, { status: 404 })
     }
 
-    const { contentType, extension } = getDownloadInfo(photo)
+    // "Allow Full Size Downloads" off: a photo comes as a copy sized for a laptop screen
+    // (lib/client-gallery/laptop-copy.ts). Videos and documents are always the original file.
+    const laptop = usesLaptopCopy(gallery.settings, photo)
+    const { contentType, extension } = laptop
+      ? { contentType: laptopContentType(laptopFormat(photo)), extension: laptopFormat(photo) }
+      : getDownloadInfo(photo)
     const fileName = `${gallery.eventName}-${photo.title || photo.id}.${extension}`
 
     try {
@@ -68,32 +74,25 @@ export async function POST(
       const resourceType = photo.resourceType || 'image'
 
       // For documents (raw), use the original URL directly
-      const mediaUrl = resourceType === 'raw'
-        ? photo.originalUrl
-        : cloudinary.url(cloudinaryId, {
-            resource_type: resourceType,
-            quality: 'auto:best',
-            fetch_format: 'auto'
-          })
+      const mediaUrl = laptop
+        ? laptopCopyUrl(photo, 'download')
+        : resourceType === 'raw'
+          ? photo.originalUrl
+          : cloudinary.url(cloudinaryId, {
+              resource_type: resourceType,
+              quality: 'auto:best',
+              fetch_format: 'auto'
+            })
 
-      const mediaResponse = await fetch(mediaUrl)
+      let mediaResponse = await fetch(mediaUrl)
 
+      // Fall back to the original URL, except for a laptop copy: with the box off the original
+      // is not offered, so a failed copy is a failed download.
+      if (!mediaResponse.ok && !laptop) {
+        mediaResponse = await fetch(photo.originalUrl || photo.thumbnailUrl)
+      }
       if (!mediaResponse.ok) {
-        // Fallback to original URL
-        const originalResponse = await fetch(photo.originalUrl || photo.thumbnailUrl)
-        if (!originalResponse.ok) {
-          throw new Error('Failed to fetch media from both Cloudinary and original URL')
-        }
-
-        const buffer = await originalResponse.arrayBuffer()
-        await recordDownload(db, params.galleryId, ipAddress)
-
-        return new NextResponse(buffer, {
-          headers: {
-            'Content-Type': contentType,
-            'Content-Disposition': `attachment; filename="${fileName}"`
-          }
-        })
+        throw new Error(`Failed to fetch media (HTTP ${mediaResponse.status})`)
       }
 
       const buffer = await mediaResponse.arrayBuffer()

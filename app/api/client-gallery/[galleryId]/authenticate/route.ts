@@ -1,6 +1,7 @@
 // app/api/client-gallery/[galleryId]/authenticate/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { loadGallery } from '@/lib/client-gallery/access'
+import { mediaForViewer } from '@/lib/client-gallery/laptop-copy'
 import { checkAccessCode } from '@/lib/access/access-code'
 
 /**
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
         clientName: gallery.clientName,
         eventDate: gallery.eventDate,
         description: gallery.description,
-        photos: gallery.photos || [],
+        photos: mediaForViewer(gallery.settings, gallery.photos),
         settings: gallery.settings
       }
     })
