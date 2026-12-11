@@ -10,6 +10,7 @@ import MediaCard from '@/components/client-gallery/MediaCard'
 import Lightbox from '@/components/client-gallery/Lightbox'
 import PhotoCarousel from '@/components/ui/PhotoCarousel'
 import { tooManyTriesMessage } from '@/lib/access/rules'
+import { extensionFromDisposition } from '@/lib/client-gallery/downloads'
 
 // Must match ACCESS_CODE_HEADER in lib/client-gallery/access.ts (a server-only module).
 const ACCESS_CODE_HEADER = 'x-gallery-access-code'
@@ -145,7 +146,9 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        const ext = item.metadata?.format || item.mimeType?.split('/').pop() || 'jpg'
+        // The server names the file: a laptop-size copy can be a JPEG when the original is not.
+        const ext = extensionFromDisposition(response.headers.get('Content-Disposition'))
+          || item.metadata?.format || item.mimeType?.split('/').pop() || 'jpg'
         a.download = `${gallery.eventName}-${item.title || item.id}.${ext}`
         document.body.appendChild(a)
         a.click()

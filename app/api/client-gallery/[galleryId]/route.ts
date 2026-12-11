@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadGallery } from '@/lib/client-gallery/access'
+import { mediaForViewer } from '@/lib/client-gallery/laptop-copy'
 
 /**
  * The viewer's first call. A public gallery (Require Password off) comes back whole, without its
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ galle
         eventDate: gallery.eventDate,
         description: gallery.description,
         settings: gallery.settings,
-        photos: gallery.photos || []
+        photos: mediaForViewer(gallery.settings, gallery.photos)
       }
     })
   } catch {

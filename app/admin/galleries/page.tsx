@@ -6,6 +6,7 @@ import { ClientGallery, ClientMedia, GallerySettings } from '../../../types/clie
 import PhotoPicker from '@/components/ui/PhotoPicker'
 import AccessCodeField from '@/components/admin/AccessCodeField'
 import type { Photo } from '@/types/photo'
+import { LAPTOP_LONG_EDGE } from '@/lib/client-gallery/downloads'
 
 function getMediaSummary(photos: ClientMedia[]): string {
   if (!photos || photos.length === 0) return '0 items'
@@ -308,9 +309,11 @@ export default function AdminGalleriesPage() {
                 Allow Full Size Downloads
               </label>
               <p id="full-size-note" className="ml-6 text-xs text-gray-500">
-                {formData.settings.allowDownloads
-                  ? 'Downloads are the full-size files today, with this box on or off; it does not make smaller copies yet.'
-                  : 'Turn on Allow Downloads first.'}
+                {!formData.settings.allowDownloads
+                  ? 'Turn on Allow Downloads first.'
+                  : formData.settings.allowFullSize
+                    ? 'Clients get the original files.'
+                    : `Clients get photos sized for a laptop screen (${LAPTOP_LONG_EDGE} px on the long edge). Videos and documents are always the original files.`}
               </p>
             </div>
             <label className="flex items-center">

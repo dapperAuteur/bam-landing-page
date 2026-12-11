@@ -5,9 +5,8 @@
  * downloads off never stores it on. The admin form greys the box out too; this is the server-side
  * half, so an old form or a hand-made request cannot save the contradiction.
  *
- * Note (2026-12-10): no download route reads allowFullSize yet. A single download serves
- * Cloudinary's full-size `quality: auto:best` copy and "download all" zips the original files,
- * whatever the box says. The admin form says so next to the box.
+ * What the box does (2026-12-11): ticked, clients get the original files; unticked, photos come as
+ * laptop-size copies (lib/client-gallery/laptop-copy.ts).
  */
 export function normalizeGallerySettings<T>(settings: T): T {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return settings

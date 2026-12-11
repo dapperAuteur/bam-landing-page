@@ -2,6 +2,7 @@ import archiver from 'archiver'
 import { NextRequest, NextResponse } from 'next/server'
 import { checkDownloadRateLimit, recordDownload } from './../../../../../lib/utils/download-rate-limit'
 import { requireGalleryAccess } from '@/lib/client-gallery/access'
+import { laptopCopyUrl, laptopFormat, usesLaptopCopy } from '@/lib/client-gallery/laptop-copy'
 
 export async function POST(request: NextRequest, props: { params: Promise<{ galleryId: string }> }) {
   const params = await props.params;
@@ -35,10 +36,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ gall
 
     archive.on('data', (chunk) => chunks.push(chunk))
 
+    // "Allow Full Size Downloads" off: photos go in as laptop-size copies, like single downloads
+    // (lib/client-gallery/laptop-copy.ts). A file that fails to fetch fails the whole zip, rather
+    // than zipping an error page under a photo's name.
     for (const photo of gallery.photos ?? []) {
-      const response = await fetch(photo.originalUrl)
+      const laptop = usesLaptopCopy(gallery.settings, photo)
+      const response = await fetch(laptop ? laptopCopyUrl(photo, 'download') : photo.originalUrl)
+      if (!response.ok) throw new Error(`Failed to fetch ${photo.id} (HTTP ${response.status})`)
       const buffer = await response.arrayBuffer()
-      const ext = photo.metadata?.format || photo.mimeType?.split('/').pop() || 'jpg'
+      const ext = laptop ? laptopFormat(photo) : photo.metadata?.format || photo.mimeType?.split('/').pop() || 'jpg'
       archive.append(Buffer.from(buffer), { name: `${photo.title || photo.id}.${ext}` })
     }
 
