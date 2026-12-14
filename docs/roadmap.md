@@ -3,7 +3,7 @@ app: bam-landing-page
 name: Brand Anthony McDonald
 stage: live
 url: https://brandanthonymcdonald.com
-updated: 2026-12-09
+updated: 2026-12-13
 ---
 
 # Roadmap
@@ -27,6 +27,7 @@ BrandAnthonyMcDonald.com is BAM's personal site: portfolio, blog, booking forms,
 - Vercel Analytics, and PostHog with no autocapture and no session replay, off until a key is set
 
 ## In progress
+- Blog admin: a draft preview at `/admin/blog/preview/<slug>` (admin-only, never cached or indexed), an author's synopsis and a three-way authorship disclosure on every post (shown on the page and in both feeds; required to publish), and media size hints in the editor derived from the hero, card and social-card sizes (branch `feat/blog-preview-synopsis-authorship`, task 144)
 - Forms and logs: one function shapes every Inbox submission (no blank name, no malformed email), the contact, education and guest-speaker forms move to the same checks as hire and partner, and no log line keeps a request, an email, a name or an IP address (branch `fix/remaining-forms-inbox-check`)
 - Cleanup scripts for log rows written before that change: a read-only count and a dry-run redaction, plus a recommended 90-day TTL (branch `fix/old-log-rows-cleanup`, task 133)
 - Past-role copy says Developer Relations, the title held (branch `fix/experience-title-devrel`)
