@@ -9,7 +9,7 @@ Excerpt: The status reports Claude sends me three times a day could not hear me.
 Tags:    AI Agents, Email, Mailgun, Security, Operating Model, WitUS, Learning in Public
 authorship: "human-written-ai-drafted"
 synopsisPlaceholder: "BAM writes this before publishing."
-PUBLISH ONLY AFTER: (1) this content branch is merged; (2) witus `feat/report-replies` is merged with its Production deploy green, the Mailgun receiving route and the two variables are set, and one real reply to a report has been seen at a Claude session start, because the post describes replies as working (when this draft was written on 2026-12-14, the per-report token address was uncommitted work in the replies worktree on top of `df89029`, which still used one fixed Reply-To; re-read "How a reply travels now" and "Why the address carries a token" against the merged code and rewrite anything that changed); (3) "Three Reports a Day So I Can Stop Prompting" (`three-reports-a-day-so-i-can-stop-prompting`, ledger #252) is live, because this post links it; (4) BAM has written the synopsis. On the day, rewrite "Where it stands" with the date of the first real reply, and update the Inbox paragraph if the Inbox's migration baseline and workflow exist by then, and the smaller-changes list for anything merged. Never print an email address. Links #252 only.
+PUBLISH ONLY AFTER: (1) this content branch is merged; (2) witus `feat/report-replies` is merged with its Production deploy green, the Mailgun receiving route and the two variables are set, and one real reply to a report has been seen at a Claude session start, because the post describes replies as working (on 2026-12-14 the branch, with the per-report token, merged to witus `main` as `0495297`, Production deploy success, and `/api/reports/reply` answered 401 to an unsigned POST, so its required variables were set; still unconfirmed then: the Mailgun route, `REPORTS_REPLY_TO`, and a real reply; re-read "How a reply travels now" and "Why the address carries a token" against the code on `main` if it changed again); (3) "Three Reports a Day So I Can Stop Prompting" (`three-reports-a-day-so-i-can-stop-prompting`, ledger #252) is live, because this post links it; (4) BAM has written the synopsis. On the day, rewrite "Where it stands" with the date of the first real reply, and update the Inbox paragraph if the Inbox's migration baseline and workflow exist by then, and the smaller-changes list for anything merged. Never print an email address. Links #252 only.
 -->
 
 # My Status Reports Can Hear Me Now
@@ -28,7 +28,7 @@ A report I can read but not answer is half a conversation. The section I read on
 
 ## How a reply travels now
 
-1. **Each report has its own reply address.** The Reply-To is a fixed mailbox name, plus the report's stamp (its date and time), plus a 16-character token. The token is an HMAC of the stamp: a short code computed from the stamp and a secret that only the server holds. Without the secret, nobody can work it out.
+1. **Each report has its own reply address.** The Reply-To is a fixed mailbox name, plus the report's stamp (its date and time), plus a 16-character token. The token is an HMAC of the stamp: a short code computed from the stamp and a secret that lives only on my server and my laptop. Without the secret, nobody can work it out.
 2. **Mailgun forwards it.** A receiving route in Mailgun matches that address pattern and forwards anything sent to it to an endpoint on witus.online. A route's recipient filter takes "Python-style regular expressions," and Mailgun's own example handles "plus addressing," where extra text rides along in the address after a plus sign (Mailgun, 2025).
 3. **The endpoint checks three things, in order.**
    - **Mailgun's signature on the forward.** Mailgun signs every post with a "Hex-encoded HMAC-SHA256 of timestamp + token" (Mailgun, 2026b). That token is Mailgun's own random one, not mine. The key is a webhook signing key, which is "not your API key" (Mailgun, 2026b). If the signature does not match, "the request is not from Mailgun" (Mailgun, 2026b), and the endpoint refuses it.
@@ -52,7 +52,7 @@ The token closes that door. It appears only in mail sent to me. A stranger could
 
 ## Where it stands
 
-On December 14 this is built on a branch in my main repository, and it is not merged. Before it works, I still have to merge it, create the route in Mailgun, set two variables, redeploy, and reply to a real report. Until then, a reply to a report still goes nowhere.
+The code was merged and deployed on December 14. The last steps are mine: the route in Mailgun, the setting that puts the reply address on each report, and one real reply that the next session reads. Until a reply makes that whole trip, I count this as not working.
 
 ## The same morning: an order that lived in one file
 
