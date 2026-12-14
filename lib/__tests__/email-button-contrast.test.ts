@@ -56,7 +56,11 @@ const TEMPLATES_WITH_BUTTONS: { name: string; html: string; href: string; label:
 
 /** Every <a ...>inner</a> in the HTML, with its attributes and inner HTML. */
 function anchors(html: string): { attrs: string; inner: string }[] {
-  return [...html.matchAll(/<a\s([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], inner: m[2] }));
+  const found: { attrs: string; inner: string }[] = [];
+  const pattern = /<a\s([^>]*)>([\s\S]*?)<\/a>/g;
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(html)) !== null) found.push({ attrs: m[1], inner: m[2] });
+  return found;
 }
 
 /** The value of one attribute, or "" when it is missing. */
