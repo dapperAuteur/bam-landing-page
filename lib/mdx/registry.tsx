@@ -11,23 +11,20 @@ import PhotoCarousel from '@/components/ui/PhotoCarousel'
 // cannot import arbitrary modules. This is the security boundary that replaces
 // phase2's dangerouslySetInnerHTML renderer. Keep additions deliberate.
 
-// Fenced code (```lang) compiles to <pre><code class="language-lang">…</code></pre>.
-// Delegate to the interactive CodeBlock (Prism highlight + copy button).
+// Fenced code (```lang, or a bare ```) compiles to <pre><code class="language-lang">…</code></pre>.
+// Every fence goes to the interactive CodeBlock (Prism highlight + copy button). A fence with
+// no language is passed as "text", which Prism has no grammar for, so it renders as plain light
+// text on the same dark block. Until 2026-12-13 a bare fence fell through to a plain <pre> whose
+// <code> child still carried the inline-code styling below (light background, pink text) on top
+// of the dark block, which made the Cloudinary lines in "I Was in Every 360 Photo I Took"
+// unreadable.
 function Pre({ children }: { children?: React.ReactNode }) {
   const codeEl = React.isValidElement(children) ? children : null
   const className = (codeEl?.props?.className as string) ?? ''
   const match = /language-(\w+)/.exec(className)
   const raw = codeEl?.props?.children
   const code = typeof raw === 'string' ? raw : String(raw ?? '')
-
-  if (match) {
-    return <CodeBlock code={code} language={match[1]} />
-  }
-  return (
-    <pre className="my-6 overflow-x-auto rounded-xl bg-[#1E1E1E] p-4 text-sm text-gray-100">
-      {children}
-    </pre>
-  )
+  return <CodeBlock code={code} language={match?.[1] ?? 'text'} />
 }
 
 function Anchor({ href = '', ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {

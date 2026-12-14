@@ -358,7 +358,7 @@ export default function MdxBlogEditor({ postId }: MdxBlogEditorProps) {
             ))}
           </div>
           <p id="authorship-help" className="mt-1 text-xs text-gray-600">
-            Required to publish; a draft may leave it empty. Shown with the synopsis, or beside the byline when there is no synopsis.
+            Required to publish; a draft may leave it empty. Shown at the end of the post, after the body and its References.
           </p>
         </fieldset>
       </div>

@@ -69,8 +69,10 @@ Two fields on every post, both human-written and both shown to readers:
   decorative). In `/feed.json` it comes before the excerpt in `summary` and
   `content_text`, and alone in `_bam.synopsis`; in `/feed.xml` it opens the item
   `<description>`. In the Article JSON-LD it is the schema.org `abstract`.
-- **`authorship`** (one of three values). Shown with the synopsis, or beside the byline when
-  there is no synopsis, as the label plus one plain sentence:
+- **`authorship`** (one of three values). Shown at the end of the post, after the body and
+  its References section, under a small **Authorship** heading, as the label plus one plain
+  sentence (it sat inside the synopsis block until 2026-12-13; BAM moved it: the synopsis is
+  his words, the disclosure is about the whole post):
 
   | Stored value | Label | Shown to readers |
   |---|---|---|
