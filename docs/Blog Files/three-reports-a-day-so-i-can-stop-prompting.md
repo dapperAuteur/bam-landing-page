@@ -9,7 +9,7 @@ Excerpt: Every answer from my AI sessions ended with a long summary, so I spent 
 Tags:    AI Agents, Operating Model, Project Management, Automation, WitUS, Learning in Public
 authorship: "human-written-ai-drafted"
 synopsisPlaceholder: "BAM writes this before publishing."
-PUBLISH ONLY AFTER: the first real status report has been sent (witus plan 44, build order step 1; witus tasks 174 to 176: the Kindle approved sender, the three Vercel variables and the launchd approval, and the merge with its migration run and the Production deploy green). Re-read on the day against `gemini/witus/plans/44-status-reports.md`: rewrite "Where it stands" with the first report's date and what it flagged (counts only, no addresses, no job-application details); change the benchmark numbers if section 4 was recomputed; if the server fallback (phase 2) shipped, say so. Never print an email address. Links nothing.
+PUBLISH ONLY AFTER: the first real status report has been sent (witus plan 44, build order step 1, and the operator tasks its section 7 lists: the Kindle approved sender, the three Vercel variables and the launchd approval, and the merge with its migration run and the Production deploy green; plan 44 numbers them 174 to 176, but witus 174 was already the admin-tasks merge on 2026-12-13, so use the numbers actually filed). Re-read on the day against `gemini/witus/plans/44-status-reports.md`: rewrite "Where it stands" with the first report's date and what it flagged (counts only, no addresses, no job-application details); change the benchmark numbers if section 4 was recomputed; if the server fallback (phase 2) shipped, say so. Never print an email address. Links nothing.
 -->
 
 # Three Reports a Day So I Can Stop Prompting
