@@ -50,8 +50,8 @@ The Green Book was a travel guide that listed hotels, restaurants, taverns and o
 
 Two editions with Indiana listings are on the Internet Archive, from 1940 and 1949. In both, Lafayette has exactly one entry, under Taverns: the Pekin Cafe.
 
-- **1940, page 12:** "Pekin Cafe, 1624 Salem St." (Green, 1940)
-- **1949, page 29:** "Pekin Cafe, 1702 Hartford St." (Green, 1949)
+- **1940, page 12:** Pekin Cafe, at 1624 Salem Street (Green, 1940).
+- **1949, page 29:** Pekin Cafe, at 1702 Hartford Street (Green, 1949).
 
 Neither edition lists a hotel or a tourist home in Lafayette. The book offered a Black traveler a tavern in town and no bed.
 
