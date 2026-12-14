@@ -1,3 +1,29 @@
+/**
+ * Button colors. White on #2563eb is about 5.17:1 (luminance 1.0 vs 0.153), above the 4.5:1
+ * WCAG AA floor for normal text; lib/__tests__/email-button-contrast.test.ts computes it.
+ */
+export const BUTTON_BACKGROUND = '#2563eb'
+export const BUTTON_TEXT = '#ffffff'
+
+/**
+ * A "bulletproof" email button. Mail apps (Gmail first) drop or override the `.btn` rule in the
+ * <style> block and paint the link in their own link blue, which left "View Your Gallery" as
+ * dark blue text on a blue box (BAM, 2026-12-14). So every style lives inline on the <a>, the
+ * label sits in a white <span> that the app's link color does not reach, and a table cell with
+ * `bgcolor` paints the box for apps that ignore a link's background. The `.btn` rule stays as a
+ * fallback; the inline `margin:0` keeps its margin from stretching the cell.
+ */
+function emailButton(href: string, label: string): string {
+  return `
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin: 16px auto;">
+        <tr>
+          <td align="center" bgcolor="${BUTTON_BACKGROUND}" style="background-color: ${BUTTON_BACKGROUND}; border-radius: 6px;">
+            <a href="${href}" class="btn" style="display: inline-block; padding: 12px 24px; margin: 0; background-color: ${BUTTON_BACKGROUND}; color: ${BUTTON_TEXT} !important; text-decoration: none; border-radius: 6px; font-weight: 600;"><span style="color: ${BUTTON_TEXT};">${label}</span></a>
+          </td>
+        </tr>
+      </table>`
+}
+
 function baseTemplate(content: string): string {
   return `
 <!DOCTYPE html>
@@ -11,7 +37,7 @@ function baseTemplate(content: string): string {
     .card { background: white; border-radius: 8px; padding: 32px; margin: 20px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
     .header { text-align: center; padding: 20px 0; }
     .header h1 { color: #1a1a1a; font-size: 24px; margin: 0; }
-    .btn { display: inline-block; padding: 12px 24px; background-color: #2563eb; color: white; text-decoration: none; border-radius: 6px; font-weight: 600; margin: 16px 0; }
+    .btn { display: inline-block; padding: 12px 24px; background-color: #2563eb; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; margin: 16px 0; }
     .btn:hover { background-color: #1d4ed8; }
     .footer { text-align: center; color: #888; font-size: 12px; padding: 20px 0; }
     .status-approved { color: #16a34a; font-weight: bold; }
@@ -53,9 +79,7 @@ export function getProposalSharedTemplate({
       <p>A new proposal has been prepared for you:</p>
       <h2 style="color: #1a1a1a;">${projectName}</h2>
       <p>You can review the full proposal, including scope of work, pricing, timeline, and any attached media using the link below.</p>
-      <div style="text-align: center;">
-        <a href="${portalUrl}" class="btn">View Proposal</a>
-      </div>
+      ${emailButton(portalUrl, 'View Proposal')}
       ${accessCode ? `
         <div class="note">
           <strong>Access Code:</strong> ${accessCode}<br>
@@ -90,9 +114,7 @@ export function getGalleryShareTemplate({
       <p>Your gallery for <strong>${eventName}</strong> is ready to view${accessCode ? ' (it\'s password protected; see the code below)' : ''}.</p>
       ${message ? `<div class="note">${message}</div>` : ''}
       <p>You can browse the photos, mark favorites, leave a comment on any image, and approve or request changes right from the gallery.</p>
-      <div style="text-align: center;">
-        <a href="${galleryUrl}" class="btn">View Your Gallery</a>
-      </div>
+      ${emailButton(galleryUrl, 'View Your Gallery')}
       ${accessCode ? `
         <div class="note">
           <strong>Access Code:</strong> ${accessCode}<br>
@@ -128,9 +150,7 @@ export function getProposalUpdatedTemplate({
           ${changes.map(c => `<li>${c}</li>`).join('')}
         </ul>
       ` : ''}
-      <div style="text-align: center;">
-        <a href="${portalUrl}" class="btn">View Updated Proposal</a>
-      </div>
+      ${emailButton(portalUrl, 'View Updated Proposal')}
       <p>Best regards,<br>Brand Anthony McDonald</p>
     </div>
   `)
