@@ -74,8 +74,8 @@ I already have a rule for this. Any step that must run after a deploy, a migrati
 
 - **Hotel and venue inquiries now text me.** The venue inquiry form on Stay.WitUS, my hotel app, sent each inquiry to the Inbox at normal priority. I asked to raise it. The fix is one line: high priority, which makes the Inbox's triage send me a text. On a branch, not merged.
 - **Tour Manager sign-up checks the email the way the Inbox does.** Sign-up accepted a few addresses the Inbox refuses, such as `name@b.c` or one with two dots in a row, so I could not answer those people from the Inbox. Sign-up used to call the sign-in service straight from the browser, so there was no server step to put a check in. Now a server step checks the address first and asks for another one if it fails. Nine new tests. On a branch, not merged. One question is still mine to answer: the "email me a code" login can also create an account, without the check.
-- **WitUS.online gives a WitUS address.** The privacy page, the terms page and the waitlist message pointed people to another product's address. In my words: "I'd prefer a witus address." Now all three give a WitUS address. On a branch, not merged.
-- **Fifteen apps merged their Inbox contract fixes** that morning, and every Production deploy was green. Each app's test submission had to wait for the outage fix, because the Inbox was refusing everything.
+- **WitUS.online gives a WitUS address.** The privacy page, the terms page and the waitlist message pointed people to another product's address. In my words: "I'd prefer a witus address." Now all three give a WitUS address. Merged and live the same morning.
+- **Fourteen apps merged their Inbox contract fixes** that morning, and WitUS.online itself made fifteen just after 11 AM. Every Production deploy was green. Each app's test submission had to wait for the outage fix, because the Inbox was refusing everything.
 
 ## What's next
 
