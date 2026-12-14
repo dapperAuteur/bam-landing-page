@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { ClientGallery, ClientMedia, GallerySettings } from '../../../types/client-gallery'
 import PhotoPicker from '@/components/ui/PhotoPicker'
 import AccessCodeField from '@/components/admin/AccessCodeField'
+import RevealAccessCode from '@/components/admin/RevealAccessCode'
 import type { Photo } from '@/types/photo'
 import { LAPTOP_LONG_EDGE } from '@/lib/client-gallery/downloads'
 
@@ -598,6 +599,9 @@ export default function AdminGalleriesPage() {
                     </span>
                   )}
                 </div>
+                {gallery.settings.requirePassword && gallery.accessCode && (
+                  <RevealAccessCode code={gallery.accessCode} label={gallery.eventName} />
+                )}
 
                 {/* FIXED: Photo management section */}
                 {gallery.photos && gallery.photos.length > 0 && (
