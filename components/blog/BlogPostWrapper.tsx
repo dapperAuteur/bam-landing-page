@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { BlogPost } from './../../types/types'
-import AuthorSynopsis, { AuthorshipByline } from './AuthorSynopsis'
+import AuthorSynopsis, { AuthorshipNote } from './AuthorSynopsis'
 
 interface BlogPostWrapperProps {
   post: BlogPost
@@ -56,8 +56,6 @@ export default function BlogPostWrapper({ post, children }: BlogPostWrapperProps
               </time>
               <span>{post.readTime}</span>
               <span>By Brand Anthony McDonald</span>
-              {/* With a synopsis the disclosure lives in that block; without one it sits here. */}
-              {!(post.synopsis ?? '').trim() && <AuthorshipByline authorship={post.authorship} />}
             </div>
             
             <div className="flex flex-wrap gap-2 mt-4">
@@ -87,12 +85,13 @@ export default function BlogPostWrapper({ post, children }: BlogPostWrapperProps
         </section>
       )}
 
-      {/* The author's own synopsis and the authorship disclosure, above the body */}
+      {/* The author's own synopsis, above the body */}
       <AuthorSynopsis post={post} />
 
-      {/* The actual blog post content */}
+      {/* The actual blog post content, closed by the authorship disclosure (after References) */}
       <main>
         {children}
+        <AuthorshipNote authorship={post.authorship} />
       </main>
 
       {/* Back to blog navigation */}
