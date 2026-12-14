@@ -46,9 +46,11 @@ describe("MDX fenced code", () => {
     expect(html).toContain('aria-label="Copy code"');
   });
 
-  it("leaves a fence with no language as a plain pre", async () => {
+  // Holds before and after fix/blog-authorship-at-end-and-plain-fences (task 152), which sends a
+  // bare fence to CodeBlock as language "text" instead of a plain <pre>: either way, no tokens.
+  it("renders a fence with no language as plain, untokenized text", async () => {
     const html = renderToStaticMarkup(await renderMdx("```\nno language here\n```\n"));
     expect(html).toContain("no language here");
-    expect(html).not.toContain('aria-label="Copy code"');
+    expect(html).not.toContain('class="token"');
   });
 });
