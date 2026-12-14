@@ -41,6 +41,19 @@ export const ADMIN_GROUPS: AdminGroup[] = [
 
 const ALL_HREFS = ADMIN_GROUPS.flatMap((g) => g.links.map((l) => l.href))
 
+/** Where an admin reads a draft as the public will: /admin/blog/preview/<slug>. */
+export const BLOG_PREVIEW_PREFIX = '/admin/blog/preview/'
+
+/**
+ * The draft preview is the one admin page that renders with the PUBLIC chrome (nav, footer)
+ * and without the admin bar, so a preview is the page that will publish. Both layouts ask
+ * this one question. The auth gates (middleware role check, AdminShell's session check, and
+ * the page's own getServerSession) do not depend on it.
+ */
+export function isBlogPreviewPath(pathname: string | null | undefined): boolean {
+  return !!pathname && pathname.startsWith(BLOG_PREVIEW_PREFIX) && pathname.length > BLOG_PREVIEW_PREFIX.length
+}
+
 /**
  * The link a path belongs to: the longest admin href that is the path or a parent of it. So
  * /admin/blog/posts/123 is "Posts", and /admin/blog alone is "Legacy posts" (the old

@@ -8,6 +8,7 @@ import { fireOutboxDrafts } from '@/lib/outbox-trigger'
 import { buildBlogCaption } from '@/lib/blog/caption'
 import { BLOG_DB, COLLECTIONS } from '@/lib/db/collections'
 import { recordPostPhotoUsage, releasePostPhotoUsage } from '@/lib/photos/references'
+import { validatePostInput } from '@/lib/blog/authorship'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +57,21 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
   const now = new Date().toISOString()
   const willPublish =
     updates.status === 'published' && existing.status !== 'published' && !existing.firstPublishedAt
+
+  // Validate the human-written parts against the MERGED state. The authorship requirement is
+  // keyed on the request's own status: the editor's Publish and "Update (published)" both
+  // send status:'published', so they need a choice (every live post predates the field and
+  // has null until BAM picks one). A partial update that sends no status, such as the posts
+  // list saving featuredOrder alone, is checked as a draft and cannot fail on a field it did
+  // not send.
+  const human = validatePostInput({
+    status: updates.status === 'published' ? 'published' : 'draft',
+    synopsis: 'synopsis' in updates ? updates.synopsis : existing.synopsis,
+    authorship: 'authorship' in updates ? updates.authorship : existing.authorship,
+  })
+  if (!human.ok) return NextResponse.json({ error: human.error }, { status: 400 })
+  if ('synopsis' in updates) updates.synopsis = human.synopsis
+  if ('authorship' in updates) updates.authorship = human.authorship
 
   const set: Record<string, unknown> = { ...updates, updatedAt: now }
   if (willPublish) set.firstPublishedAt = now

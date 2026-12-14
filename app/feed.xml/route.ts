@@ -1,4 +1,5 @@
 import { getAllBlogPosts } from '@/lib/blogData'
+import { feedAuthorshipLine, feedItemText } from '@/lib/blog/feed-text'
 
 // Auto-updating RSS 2.0 feed. Reads the same unified data layer the blog renders
 // from, so it's always current. ISR refreshes hourly; the admin save routes also
@@ -31,7 +32,9 @@ export async function GET() {
   const items = ordered
     .map((post) => {
       const link = `${baseUrl}/blog/${post.slug}`
-      const description = post.excerpt || post.description || ''
+      // Synopsis (the human-written part) first, then the excerpt, then the authorship line.
+      // RSS 2.0 has no element for the last two, and this feed invents no namespace for them.
+      const description = [feedItemText(post), feedAuthorshipLine(post)].filter(Boolean).join('\n\n')
       const pubDate = new Date(post.publishDate).toUTCString()
       const category = post.category ? `\n      <category>${escapeXml(post.category)}</category>` : ''
       return `    <item>

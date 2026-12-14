@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { isBlogPreviewPath } from '@/lib/admin-nav'
 import Navigation from '../ui/Navigation'
 import ShareButton from '../share/ShareButton'
 import ConsoltoChat from '../ConsoltoChat'
@@ -16,8 +17,9 @@ export default function PublicLayout({
 }) {
   const pathname = usePathname()
   // /admin keeps the bare shell; /login now gets the full nav + footer so it's
-  // navigable like any public page.
-  const isAdmin = pathname?.startsWith('/admin')
+  // navigable like any public page. The one exception under /admin is the draft
+  // preview, which must look exactly like the public post, chrome included.
+  const isAdmin = pathname?.startsWith('/admin') && !isBlogPreviewPath(pathname)
 
   if (isAdmin) {
     return <>{children}</>

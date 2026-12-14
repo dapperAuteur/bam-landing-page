@@ -198,7 +198,12 @@ export default function MdxBlogPostsDashboard() {
                 <div className="text-xs text-gray-500 truncate">/blog/{p.slug} · {p.category}</div>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <Link href={`/blog/${p.slug}`} target="_blank" className="text-sm text-gray-500 hover:text-gray-700">View</Link>
+                {/* A draft answers 404 at its public URL; the admin preview renders it instead. */}
+                {p.status === 'published' ? (
+                  <Link href={`/blog/${p.slug}`} target="_blank" className="text-sm text-gray-500 hover:text-gray-700">View</Link>
+                ) : (
+                  <Link href={`/admin/blog/preview/${p.slug}`} target="_blank" className="text-sm text-amber-700 hover:text-amber-900">Preview</Link>
+                )}
                 <Link href={`/admin/blog/posts/${p.id}/edit`} className="text-sm text-blue-600 hover:text-blue-800">Edit</Link>
                 <button onClick={() => remove(p.id, p.title)} className="text-sm text-red-600 hover:text-red-800">Delete</button>
               </div>

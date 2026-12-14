@@ -7,6 +7,7 @@ import { fireOutboxDrafts } from '@/lib/outbox-trigger'
 import { buildBlogCaption } from '@/lib/blog/caption'
 import { BLOG_DB, COLLECTIONS } from '@/lib/db/collections'
 import { recordPostPhotoUsage } from '@/lib/photos/references'
+import { validatePostInput } from '@/lib/blog/authorship'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +55,11 @@ export async function POST(request: NextRequest) {
 
   const now = new Date().toISOString()
   const status: 'draft' | 'published' = body.status === 'published' ? 'published' : 'draft'
+
+  // The human-written parts: synopsis (optional, capped) and authorship (required to publish).
+  const human = validatePostInput({ status, synopsis: body.synopsis, authorship: body.authorship })
+  if (!human.ok) return NextResponse.json({ error: human.error }, { status: 400 })
+
   const doc = {
     slug: body.slug,
     title: body.title,
@@ -70,6 +76,8 @@ export async function POST(request: NextRequest) {
     featuredImage: body.featuredImage ?? null,
     photoIds: Array.isArray(body.photoIds) ? body.photoIds : [],
     content: body.content ?? '',
+    synopsis: human.synopsis,
+    authorship: human.authorship,
     status,
     contentSource: 'cms' as const,
     author: body.author ?? 'Brand Anthony McDonald',

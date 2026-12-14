@@ -1,3 +1,5 @@
+import type { Authorship } from '../lib/blog/authorship'
+
 export interface BlogPost {
   slug: string
   title: string
@@ -15,6 +17,10 @@ export interface BlogPost {
     thumbnailUrl: string
     title?: string
     alt?: string
+    // Pixel size from the photo library record, saved with the pick so the editor can
+    // compare it with lib/blog/media-dimensions.ts. Absent on posts saved before it.
+    width?: number
+    height?: number
   }
   photoIds?: string[] // Photos used in the blog content
   // Content management (unified automated blog)
@@ -25,6 +31,10 @@ export interface BlogPost {
   author?: string
   views?: number
   lastModified?: string
+  // The two human-written parts (lib/blog/authorship.ts). Both are null on posts that
+  // predate them (December 2026); the public page and feeds render those as before.
+  synopsis?: string | null // BAM's own paragraph, shown above the body; up to 600 characters
+  authorship?: Authorship | null // disclosure; required to publish, optional on a draft
 }
 
 export interface Experience {

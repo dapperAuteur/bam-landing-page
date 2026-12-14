@@ -7,7 +7,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import SignOutButton, { SignOutEverywhereButton } from '@/components/auth/SignOutButton'
 import Dropdown from '@/components/ui/Dropdown'
-import { ADMIN_GROUPS, activeAdminHref } from '@/lib/admin-nav'
+import { ADMIN_GROUPS, activeAdminHref, isBlogPreviewPath } from '@/lib/admin-nav'
 
 
 export default function AdminShell({
@@ -83,6 +83,13 @@ export default function AdminShell({
         </div>
       </div>
     )
+  }
+
+  // The draft preview passed the same gate as every admin page (above) but renders bare:
+  // the public layout supplies the site chrome, and the page adds its own banner, so what
+  // the admin sees is the post as it will publish.
+  if (isBlogPreviewPath(pathname)) {
+    return <>{children}</>
   }
 
   // Render admin layout with navigation

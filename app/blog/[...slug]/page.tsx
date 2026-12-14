@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
 import { getPostBySlug, getAllBlogPosts } from '@/lib/blogData'
-import BlogPostWrapper from '@/components/blog/BlogPostWrapper'
+import BlogPostArticle from '@/components/blog/BlogPostArticle'
 import { renderMdxSafe } from '@/lib/mdx/render'
 
 // ISR: MDX compile happens at build / on-demand revalidate, never per-visitor.
@@ -78,26 +78,8 @@ export default async function BlogPostPage(props: BlogPostPageProps) {
     if (!rendered) {
       notFound() // malformed MDX — don't crash the route
     }
-    const articleLd = {
-      '@context': 'https://schema.org',
-      '@type': 'Article',
-      headline: post.title,
-      description: post.description,
-      datePublished: post.publishDate,
-      dateModified: post.lastModified || post.publishDate,
-      author: { '@type': 'Person', name: post.author || 'Brand Anthony McDonald' },
-      publisher: { '@type': 'Person', name: 'Brand Anthony McDonald' },
-      keywords: post.tags?.join(', '),
-      url: `https://brandanthonymcdonald.com/blog/${slug}`,
-      mainEntityOfPage: `https://brandanthonymcdonald.com/blog/${slug}`,
-      ...(post.featuredImage?.url ? { image: post.featuredImage.url } : {}),
-    }
-    return (
-      <BlogPostWrapper post={post}>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }} />
-        {rendered}
-      </BlogPostWrapper>
-    )
+    // Shared with the admin draft preview, so the preview is this page, not a copy of it.
+    return <BlogPostArticle post={post} slug={slug} rendered={rendered} />
   }
 
   // Legacy 'static' posts are served by their own folder route; if we reach here
