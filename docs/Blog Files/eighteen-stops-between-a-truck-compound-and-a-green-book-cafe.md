@@ -8,7 +8,7 @@ Excerpt: I had a basketball broadcast at Purdue on a Friday night. That morning 
 Tags:    Learn.WitUS, Field Research, Green Book, Purdue, Black History, Sources, Learning in Public
 authorship: "human-written-ai-drafted"
 synopsisPlaceholder: "BAM writes this before publishing."
-PUBLISH ONLY AFTER: BAM says what he captured on the Dec 11 to 12 trip. Before publishing, add one short section after "The lesson" named "What I brought back": which stops he reached, which "Not found" lines he could answer (who ran the Pekin Cafe, what stands at 1624 Salem and 1702 Hartford, where the trucks parked, whether anything marks the 1968 march), and nothing he did not say. Photos only of places, no faces or house numbers without consent (the guide's permission notes). Facts come from witus-learn `content/road-trip/2026-12-11-purdue-lafayette-field-guide.md` (gitignored); the Purdue, Green Book and DHPA sources were re-fetched and the two Green Book page images re-read on 2026-12-13. Links nothing.
+GATE CLEARED 2026-12-14: BAM said what he captured ("captured images of Black Cultural Center, The XXX burger restaurant, basketball arena, drone footage of athletic facilities"; "visited and need to go back"; the restaurant confirmed as Triple XXX in West Lafayette). "What I brought back" says only that. The drone footage is left out until BAM says the post may name it (witus checklist 0y). Photos only of places, no faces or house numbers without consent. Facts for the 18 stops come from witus-learn `content/road-trip/2026-12-11-purdue-lafayette-field-guide.md` (gitignored), re-fetched 2026-12-13; the two Triple XXX sources were fetched 2026-12-14. Links nothing.
 -->
 
 # Eighteen Stops Between a Truck Compound and a Green Book Cafe
@@ -111,6 +111,16 @@ A tour is a research product. A list of 18 places looks finished whether or not 
 
 Those empty answers are also the work for the day. They are the questions I carry to the people I meet: Who ran the Pekin Cafe? What stands at 1702 Hartford now? Where do the trucks park?
 
+## What I brought back
+
+I got to fewer stops than the guide lists, and I need to go back. Here is what I came home with.
+
+- **Stop 2, the Black Cultural Center.** Images of the center.
+- **Mackey Arena, stops 7 and 8.** Images of the arena where I worked the broadcast.
+- **Triple XXX, a stop the guide did not have.** A burger place on Salisbury Street in West Lafayette. The state's tourism office calls it the last "XXX Thirst Station" of the 100 root beer drive-ins built around the country in the 1920s, and notes that it is recognized as Indiana's oldest drive-in (Visit Indiana, 2015). A Purdue student writing for the county's visitor bureau says it has been there since 1929 (Purdue University Student Blogger, 2020).
+
+The guide did not list Triple XXX because I asked it for Black history places, and this is a different kind of stop.
+
 ## What I'd do differently
 
 I would ask for the guide two days earlier. Two of the indoor stops, the Black Cultural Center and the Archives reading room, are open only on the Friday, and the reading room needs an appointment. A guide written that morning leaves little time to book one.
@@ -128,3 +138,7 @@ Green, V. H. (Ed.). (1949). *The Negro motorist Green book* [Digitized edition f
 Purdue University Press. (2021a, February 4). Excerpts of Black history at Purdue University: Part 1, Ever True. *Purdue Libraries and School of Information Studies News*. https://blogs.lib.purdue.edu/news/2021/02/04/excerpts-of-black-history-at-purdue-university-part-1-ever-true
 
 Purdue University Press. (2021b, February 9). Excerpts of Black history at Purdue University: Part 2, Purdue at 150. *Purdue Libraries and School of Information Studies News*. https://blogs.lib.purdue.edu/news/2021/02/09/excerpts-of-black-history-at-purdue-university-part-2-purdue-at-150
+
+Purdue University Student Blogger. (2020, October 16). *Triple XXX: An all American Purdue burger shop*. Visit Lafayette-West Lafayette. https://www.homeofpurdue.com/blog/stories/post/triple-xxx-an-all-american-purdue-burger-shop/ [Found with AI]
+
+Visit Indiana. (2015, October 19). *Triple XXX Family Restaurant: West Lafayette*. https://visitindiana.in.gov/blog/post/triple-xxx-family-restaurant-west-lafayette/ [Found with AI]
