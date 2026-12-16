@@ -8,7 +8,7 @@ Excerpt: Learn.WitUS has a rule against building anything that works like an inb
 Tags:    Learn.WitUS, Product Decisions, Privacy, Offline, Accessibility, Engineering Judgment
 authorship: "human-written-ai-drafted"
 synopsisPlaceholder: "BAM writes this before publishing."
-PUBLISH ONLY AFTER: this branch is merged, BAM has written the synopsis, and witus-learn feat/contact-log-docs-and-polish (task 466) is merged and deployed (the focus and dark-mode fixes described below). The contact log itself is live (witus-learn main 3760e28b, migration 0090, 2026-12-15). Links to #126, a-signal-not-a-conversation, which must be live first or the link is dead.
+PUBLISH ONLY AFTER: this branch is merged, BAM has written the synopsis, and witus-learn feat/contact-log-docs-and-polish (task 466) is merged and deployed (the focus and dark-mode fixes described below; done 2026-12-15, main aa42e13c), and witus-learn feat/using-learn-contact-log-lesson (task 467, the lesson named below) is merged and its seed run is green. The contact log itself is live (witus-learn main 3760e28b, migration 0090, 2026-12-15). Links to #126, a-signal-not-a-conversation, which must be live first or the link is dead.
 -->
 
 # A Contact Log Is Not an Inbox
@@ -51,6 +51,8 @@ The tests passed. Then Claude drove the real page in a real browser, at phone wi
 After you saved an entry, keyboard focus fell back to the top of the page. Anyone working without a mouse would have had to travel down the whole list of stops again after every save. Focus now returns to the button that opened the form.
 
 And the gray address line on every stop, which had been there for months, measured 2.5 to 1 against the dark background. The accessibility standard asks for at least 4.5 to 1. It had nothing to do with the new feature. It was just the first time anyone had measured that card.
+
+The last piece was a lesson. Learn.WitUS teaches its own tools in a short series of courses, and "Teach and run your course" now has one on the contact log. Its exercise is the smallest useful loop: log one contact on a stop, set a follow-up a week out, find it again above the tabs where follow-ups collect, and mark it done.
 
 ## Three things worth stealing
 
