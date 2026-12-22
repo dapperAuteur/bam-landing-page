@@ -6,7 +6,7 @@ Excerpt: I asked my course platform for a way to record my own tastings, audio o
          see. The recorder already existed. What took the work was privacy: a file host's private links never
          expire on my plan, so the app never shows one.
 Tags:    Learn.WitUS, Better Vice Club, Security, Cloudinary, Building in Public
-PUBLISH ONLY AFTER: witus-learn task 485 (`feat/owner-tasting-recordings`) is merged with a green Production deploy and migration 0092 has run (task 483), because the post describes the recorder as built; and task 484 is done with `pnpm check:cloudinary-private --env .env.prod` passing every step, because the post says the private files work. On that day, replace the last paragraph of "What the real service said" with the check's result, including which encoding Cloudinary sent for the response signature. Never mention money, membership or a co-op. BAM writes the synopsis.
+PUBLISH ONLY AFTER: witus-learn task 486 (`bundle/check-and-semver-2026-12-22`) is merged with a green Production deploy, because that deploy is the first to carry the new Cloudinary key (the key changed four minutes after the 2026-12-22 merge's deploy began), so recording works in production only from then. Done 2026-12-22: tasks 483 and 485 (merged, migration 0092 run), and task 484 (`pnpm check:cloudinary-private --env .env.prod` passed every step; "What the real service said" now carries that result). Never mention money, membership or a co-op. BAM writes the synopsis.
 -->
 
 # I Wanted to Record My Tastings. The Hard Part Was Where the Files Live.
@@ -45,13 +45,15 @@ When an example disagrees with its own input, the example stops being an authori
 
 The first run of that check stopped at step one. The API key the app had could delete a file but not upload one. Cloudinary answered "Request forbidden due to missing permissions (actions=["create"])." The signing was right: the same key's signed delete went through, and Cloudinary rejects a bad signature outright. The key just didn't have permission to upload.
 
-Nothing in the app had ever used that key with its secret. Lesson media goes through an unsigned upload preset. A key without upload permission had sat in the settings for months without anyone noticing, and the first feature that needed it found the problem in one command. That's the job of the check script. The fix is a new key with upload permission, set in production, and then the same command again.
+Nothing in the app had ever used that key with its secret. Lesson media goes through an unsigned upload preset. A key without upload permission had sat in the settings for months without anyone noticing, and the first feature that needed it found the problem in one command. I made a new key that can upload and ran the check again.
+
+The second run caught a mistake in my own check. Step three asks whether the file's plain address is refused, and the address played. But the address I had tested was the one Cloudinary sends back after an upload, and for a private file that address already carries a signature. My check was testing a signed link and calling it plain. The phone throws that returned address away, so it never reaches the app's server or database, but the check had trusted it. The fixed check builds the addresses a stranger could build without the secret, four of them, and all four answer 404. The signed link plays, both deletes report correctly, and the reply signature arrives in hex, which settles the documentation's disagreement.
 
 ## Three things worth stealing
 
 1. **A private link that never expires is a password you can't change.** If your storage can't expire its links, don't hand the link out. Put a door in front of it that checks who's asking, and redirect from there.
 2. **Make the storage prove what the client claims.** If an upload goes straight from the browser to storage, have the storage sign its reply and check that signature on the server before you write a row.
-3. **Test against the real service once, on purpose, with something disposable.** One second of silence, uploaded and deleted, caught a missing permission that every test on my laptop passed right over.
+3. **Test against the real service once, on purpose, with something disposable.** One second of silence, uploaded and deleted, caught a missing permission and a wrong assumption in my own check. Every test on my laptop passed right over both.
 
 ## References
 
