@@ -34,6 +34,8 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
   // every photo action and download, because the API checks it on each call.
   const [accessCode, setAccessCode] = useState<string | null>(null)
   const [lockNotice, setLockNotice] = useState<string | null>(null)
+  // The server saw a signed-in admin and sent a protected gallery whole (no code needed).
+  const [adminView, setAdminView] = useState(false)
 
   const galleryHeaders = (extra: Record<string, string> = {}): Record<string, string> =>
     accessCode ? { ...extra, [ACCESS_CODE_HEADER]: encodeURIComponent(accessCode) } : extra
@@ -42,6 +44,7 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
   // password on). Hide the photos and send the viewer back to the code form.
   const lockGallery = () => {
     setAccessCode(null)
+    setAdminView(false)
     setAuthenticated(false)
     setSelectedItem(null)
     setShowSlideshow(false)
@@ -81,7 +84,10 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
       const data = await response.json()
       setGallery(data.gallery)
 
-      if (!data.gallery.settings?.requirePassword) {
+      // adminView: the server checked the admin session (app/api/client-gallery/[galleryId]/route.ts).
+      const isAdminView = data.adminView === true
+      setAdminView(isAdminView)
+      if (!data.gallery.settings?.requirePassword || isAdminView) {
         setAuthenticated(true)
       }
     } catch {
@@ -335,6 +341,14 @@ export default function ClientGalleryPage(props: ClientGalleryPageProps) {
               </svg>
             </button>
           </div>
+        </div>
+      )}
+
+      {adminView && (
+        <div className="max-w-7xl mx-auto px-4 pt-4">
+          <p className="bg-amber-50 border border-amber-200 text-amber-900 rounded-md px-4 py-3 text-sm">
+            Admin view: you are signed in as admin, so this gallery opened without its access code. Clients still need the code.
+          </p>
         </div>
       )}
 
