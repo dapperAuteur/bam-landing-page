@@ -46,6 +46,13 @@ function witusProvider(): OAuthConfig<WitusProfile> {
     clientSecret: process.env.WITUS_OIDC_CLIENT_SECRET,
     authorization: { params: { scope: "openid email profile" } },
     idToken: true,
+    // The IdP signs ID tokens with EdDSA, and its JWKS holds only an Ed25519 key, although
+    // its discovery document also lists RS256. NextAuth v4's openid-client defaults to RS256,
+    // so without this line every callback fails ("unexpected JWT alg received") and the
+    // visitor lands on /login?error=OAuthCallback. The other NextAuth clients (witus, Inbox,
+    // Outbox, FlashLearnAI) carry the same line since 2026-10-16; this site was missed.
+    // Read the live value: https://accounts.witus.online/api/idp/jwks
+    client: { id_token_signed_response_alg: "EdDSA" },
     checks: ["pkce", "state"],
     profile(profile) {
       // DELIBERATELY NO `role`. Whatever the IdP says about this person, it does not get to

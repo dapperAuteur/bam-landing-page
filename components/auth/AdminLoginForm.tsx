@@ -28,8 +28,13 @@ export default function AdminLoginForm() {
     setIsLoading(true)
 
     try {
+      // `callbackUrl` is explicit on purpose. Without it NextAuth uses the current URL, and
+      // after a failed WitUS attempt that URL is /login?error=OAuthCallback. A CORRECT password
+      // then comes back as { error: "OAuthCallback" } (next-auth/react reads `error` off the
+      // returned URL), the form shows that stale error, and the signed-in admin never moves.
       const result = await signIn("credentials", {
         redirect: false,
+        callbackUrl: '/admin/contact',
         email,
         password,
       })
