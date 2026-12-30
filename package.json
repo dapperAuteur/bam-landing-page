@@ -34,7 +34,7 @@
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.522.0",
     "mongodb": "^7.10.0",
-    "mongoose": "^9.13.4",
+    "mongoose": "^9.13.5",
     "motion": "^12.12.2",
     "next": "16.4.5",
     "next-auth": "^4.24.15",
